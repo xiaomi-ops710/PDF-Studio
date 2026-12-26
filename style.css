@@ -1,8 +1,8 @@
-:root{--spring:cubic-bezier(.34,1.56,.64,1);--bg:#fef7ff;--sf:#f3edf7;--sfh:#ece6f0;--sfhh:#e6e0e9;--on:#1d1b20;--onv:#49454f;--pr:#6750a4;--onpr:#fff;--prc:#eaddff;--onprc:#21005d;--out:#cac4d0;--vbg:#ddd6e4;--sh:0 6px 20px rgba(40,20,80,.2);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+:root{--spring:cubic-bezier(.34,1.56,.64,1);--bg:#fef7ff;--sf:#f3edf7;--sfh:#ece6f0;--sfhh:#e6e0e9;--on:#1d1b20;--onv:#49454f;--pr:#6750a4;--onpr:#fff;--prc:#eaddff;--onprc:#21005d;--out:#cac4d0;--vbg:#ddd6e4;--sh:0 6px 20px rgba(40,20,80,.2);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 @media(prefers-color-scheme:dark){:root{--bg:#141218;--sf:#211f26;--sfh:#2b2930;--sfhh:#36343b;--on:#e6e0e9;--onv:#cac4d0;--pr:#d0bcff;--onpr:#381e72;--prc:#4f378b;--onprc:#eaddff;--out:#49454f;--vbg:#0e0c12;--sh:0 6px 20px rgba(0,0,0,.55)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--on);font:16px/1.5 -apple-system,"SF Pro Text","Hiragino Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--on);font:16px/1.5 -apple-system,"SF Pro Text","Hiragino Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 i{display:inline-flex;width:24px;height:24px}
 i svg{width:100%;height:100%}
 #viewer{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--vbg)}
@@ -57,7 +57,7 @@ input[type=range]{flex:1;accent-color:var(--pr);height:32px}
 .switch:checked{background:var(--pr);border-color:var(--pr)}
 .switch:checked::after{transform:translateX(20px);width:24px;height:24px;top:2px;left:2px;border-radius:12px;background:var(--onpr)}
 #nav{position:fixed;left:14px;bottom:calc(14px + var(--sab));display:flex;align-items:center;background:var(--sf);border-radius:28px;box-shadow:var(--sh);padding:4px;z-index:4;transition:transform .45s var(--spring),opacity .3s}
-#nav input{width:48px;height:40px;border:0;border-radius:20px;background:var(--sfh);color:var(--on);text-align:center;font:600 16px inherit;-webkit-user-select:text;-moz-appearance:textfield}
+#nav input{width:48px;height:40px;border:0;border-radius:20px;background:var(--sfh);color:var(--on);text-align:center;font-weight:600;font-size:16px;font-family:inherit;-webkit-user-select:text;-moz-appearance:textfield}
 #nav input::-webkit-outer-spin-button,#nav input::-webkit-inner-spin-button{-webkit-appearance:none}
 #pTot{padding:0 8px 0 6px;color:var(--onv);font-size:14px}
 #side{position:fixed;left:12px;top:calc(84px + var(--sat));bottom:calc(14px + var(--sab));width:264px;background:var(--sf);border-radius:28px;box-shadow:var(--sh);z-index:4;overflow:auto;padding:12px;transform:translateX(-120%);transition:transform .5s var(--spring)}
@@ -83,7 +83,7 @@ body.dragover .drop{background:var(--prc);color:var(--onprc);border-radius:20px}
 .rc small{opacity:.75}
 .rc .del{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:18px;display:grid;place-items:center}
 .rc .del i{width:20px;height:20px}
-dialog{border:0;padding:0;border-radius:32px;background:var(--bg);color:var(--on);width:min(600px,calc(100% - 28px));max-height:86vh;box-shadow:var(--sh)}
+dialog{border:0;padding:0;border-radius:32px;background:var(--bg);color:var(--on);width:min(600px,calc(100% - 28px));max-height:86vh;max-height:86dvh;box-shadow:var(--sh)}
 dialog::backdrop{background:rgba(20,10,40,.45);backdrop-filter:blur(4px)}
 dialog[open]{animation:pop .45s var(--spring)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
@@ -433,7 +433,7 @@ body:not(.nodoc) #fab,body:not(.nodoc) #fabm{display:none!important}
 body[data-tone=s] .pdf{filter:sepia(.55) brightness(.97)}
 body[data-tone=g] .pdf{filter:grayscale(1)}
 .ib.on .ms{font-variation-settings:'FILL' 1}
-#props{width:min(440px,calc(100% - 28px));max-height:min(66vh,560px);overflow-y:auto}
+#props{width:min(440px,calc(100% - 28px));max-height:min(66vh,560px);max-height:min(66dvh,560px);overflow-y:auto}
 #props .row span{min-width:92px}
 .sw{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
 .sw button,.sw .cust{width:34px;height:34px;border-radius:17px;border:2px solid rgba(0,0,0,.12);transition:border-radius .3s var(--spring),transform .2s}
@@ -573,7 +573,7 @@ body.barhide:not(.nodoc):not(.imm) #peek{display:grid;animation:popS .4s var(--s
 body.mk-c #props{bottom:calc(100px + var(--sab))}
 body[data-tool=laser] .ink,body[data-tool=snip] .ink{pointer-events:auto}
 body[data-tool=laser] .ink{cursor:none}
-#laser{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:8}
+#laser{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;z-index:8}
 .emo{width:52px;height:52px;border-radius:16px;background:var(--sf);font-size:26px;padding:0}
 /* ===== v17: toolbar, one source of truth for size and position ===== */
 :root{--mk-e:cubic-bezier(.3,1.12,.4,1)}
@@ -625,3 +625,12 @@ body[data-tool=laser] .ink{cursor:none}
 #mk.r .mkh{right:auto;left:6px}
 #mk.l .mkh::after,#mk.r .mkh::after{inset:-18px -12px}
 #mk.l .mkx,#mk.r .mkx{top:auto;bottom:8px;right:auto;left:50%;margin-left:-15px}
+
+/* iPadOS PWA: side safe areas (landscape / Stage Manager) and keyboard-friendly dialogs */
+#bar{left:calc(12px + var(--sal));right:calc(12px + var(--sar))}
+#nav{left:calc(14px + var(--sal))}
+dialog{overscroll-behavior:contain}
+dialog::backdrop{background:rgba(0,0,0,.32)}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
+@media (display-mode:standalone){html{-webkit-touch-callout:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
