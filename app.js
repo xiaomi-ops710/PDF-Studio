@@ -46,7 +46,7 @@ async function load(buf,name,ann){
     while(S.sizes.length<n)S.sizes.push(S.sizes[0]);
     const sv=ann?null:await DB.get('annots',S.id).catch(()=>0);S.ann=ann||(sv?sv.data:{});S.hist=[JSON.stringify(S.ann)];S.hi=0;
     document.body.classList.remove('nodoc','imm','barhide');menu.classList.add('off');closePop();$('#title').textContent=name;$('#pTot').textContent=n;$('#pNum').max=n;$('#pNum').value=1;
-    S.q='';$('#sres').innerHTML='';$('#sq').value='';$('#stabs [data-p=srch]').textContent='検索';S.cur=1;build();S.zoom=1;applyView();fit(CFG.fit);btns();setTool('select');setMode('v');bmUpdate();S.noHide=Date.now()+1500;mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);
+    S.q='';$('#sres').innerHTML='';$('#sq').value='';$('#stabs [data-p=srch]').textContent='検索';S.cur=1;build();S.zoom=1;applyView();fit(CFG.fit);btns();setTool('select');setMode('v');bmUpdate();S.noHide=Date.now()+1500;mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY,{instant:true});
     if(document.body.classList.contains('side')){thumbs();outline();comments()}
     const sp=POS[S.id];if(sp>1&&S.els[sp-1])V.scrollTop=S.els[sp-1].offsetTop-12;
     const th=await thumb(pdf).catch(()=>'');
@@ -962,42 +962,163 @@ function polyOf(k,x0,y0,x1,y1){const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=Math.abs(x1-x0
   const p=[];for(let i=0;i<10;i++){const an=-Math.PI/2+i*Math.PI/5,r=i%2?.4:1;p.push([cx+rx*r*Math.cos(an),cy+ry*r*Math.sin(an)])}return p}
 
 
-/* ================= v19: iPadOS-native markup toolbar — smooth live morphing & spring dock ================= */
+/* ================= v20: iPadOS-native fluid morphing markup toolbar (unified spring physics) ================= */
 let MK_DRAG=false;
 const CORNERS=['tl','tr','bl','br'];
 const SAI=()=>{const c=getComputedStyle(document.documentElement);return{t:parseFloat(c.getPropertyValue('--sat'))||0,b:parseFloat(c.getPropertyValue('--sab'))||0,l:parseFloat(c.getPropertyValue('--sal'))||0,r:parseFloat(c.getPropertyValue('--sar'))||0}};
-function mkTB(){return{H:98,W:720,VW:90,VH:584}}
-function mkDims(p){if(p==='c')return{w:64,h:64};const T=mkTB(),sa=SAI();if(p==='l'||p==='r')return{w:T.VW,h:Math.max(360,Math.min(T.VH,innerHeight-104-sa.t-sa.b))};return{w:Math.max(300,Math.min(T.W,innerWidth-24-sa.l-sa.r)),h:T.H}}
+const clmp=(v,a,b)=>v<a?a:v>b?b:v;
+const smth=t=>{t=clmp(t,0,1);return t*t*(3-2*t)};
+const mkNoMotion=()=>document.body.dataset.motion==='o'||matchMedia('(prefers-reduced-motion:reduce)').matches;
 function mkTopY(){return (document.body.classList.contains('barhide')?14:84)+SAI().t}
-function mkBase(p,corner,d){const W=innerWidth,H=innerHeight,sa=SAI(),ty=mkTopY();
-  if(p==='b')return{x:(W-d.w)/2,y:H-d.h-16-sa.b};
-  if(p==='t')return{x:(W-d.w)/2,y:ty};
-  if(p==='l')return{x:12+sa.l,y:Math.max(ty,Math.min(H-d.h-14-sa.b,(H-d.h)/2))};
-  if(p==='r')return{x:W-d.w-12-sa.r,y:Math.max(ty,Math.min(H-d.h-14-sa.b,(H-d.h)/2))};
-  if(p==='c'){const c=corner||'bl';return{x:c[1]==='l'?14+sa.l:W-d.w-14-sa.r,y:c[0]==='t'?ty:H-d.h-16-sa.b}}
-  return{x:Math.max(12+sa.l,Math.min(W-d.w-12-sa.r,CFG.mkX*W)),y:Math.max(ty,Math.min(H-d.h-14-sa.b,CFG.mkY*H))}}
-function mkClass(p,corner,d,drag){const cls=[p];if(p==='c')cls.push(corner||'bl');if((p==='b'||p==='t'||p==='f')&&d.w<680)cls.push('narrow');if(drag)cls.push('drag');return cls.join(' ')}
-function mkApply(p,corner,fx,fy){
+function mkFullDims(axis){const sa=SAI();
+  if(axis==='l'||axis==='r')return{w:88,h:Math.max(360,Math.min(584,innerHeight-104-sa.t-sa.b)),r:30};
+  return{w:Math.max(300,Math.min(720,innerWidth-24-sa.l-sa.r)),h:96,r:34}}
+function mkDims(p){return p==='c'?{w:64,h:64,r:32}:mkFullDims(p==='l'||p==='r'?p:'h')}
+function mkAxisOf(p){return p==='l'?'l':p==='r'?'r':'h'}
+function mkDockCenter(p,corner){const W=innerWidth,H=innerHeight,sa=SAI(),ty=mkTopY(),d=mkDims(p);
+  if(p==='b')return{cx:W/2,cy:H-16-sa.b-d.h/2};
+  if(p==='t')return{cx:W/2,cy:ty+d.h/2};
+  if(p==='l')return{cx:12+sa.l+d.w/2,cy:clmp(H/2,ty+d.h/2,H-14-sa.b-d.h/2)};
+  if(p==='r')return{cx:W-12-sa.r-d.w/2,cy:clmp(H/2,ty+d.h/2,H-14-sa.b-d.h/2)};
+  if(p==='c'){const c=corner||'bl';return{cx:c[1]==='l'?14+sa.l+d.w/2:W-14-sa.r-d.w/2,cy:c[0]==='t'?ty+d.h/2:H-16-sa.b-d.h/2}}
+  return{cx:clmp(CFG.mkX*W+d.w/2,12+sa.l+d.w/2,W-12-sa.r-d.w/2),cy:clmp(CFG.mkY*H+d.h/2,ty+d.h/2,H-14-sa.b-d.h/2)}}
+/* continuous geometry from openness o∈[0..1] (0 = true 64×64 circle, 0.2..0.8 = fluid ellipse, 1 = full capsule) */
+function mkShape(o,axis){const D0=64,fd=mkFullDims(axis),op=Math.max(0,o),oc=Math.min(1,op),ov=op>1?(op-1):0,len=Math.pow(oc,1.12)+ov;
+  if(axis==='l'||axis==='r'){
+    const w=D0+(fd.w-D0)*Math.pow(oc,.72)+ov*8,h=D0+(fd.h-D0)*len;
+    return{w,h,r:Math.min(w/2,32+(fd.r-32)*oc),fd}}
+  const w=D0+(fd.w-D0)*len,h=D0+(fd.h-D0)*Math.pow(oc,.72)+ov*8;
+  return{w,h,r:Math.min(h/2,32+(fd.r-32)*oc),fd}}
+/* continuous spatial proximity field: reacts early from screen interior and accelerates as finger nears corners or edge centers */
+function mkField(px,py,startPos){
+  const W=innerWidth,H=innerHeight,sa=SAI(),x0=12+sa.l,x1=W-12-sa.r,y0=mkTopY(),y1=H-16-sa.b;
+  const We=Math.max(240,x1-x0),He=Math.max(240,y1-y0);
+  const dL=Math.max(0,px-x0),dR=Math.max(0,x1-px),dT=Math.max(0,py-y0),dB=Math.max(0,y1-py);
+  const dH=Math.min(dL,dR),dV=Math.min(dT,dB);
+  const rxIn=Math.min(92,We*.14),rxOut=Math.min(340,We*.44);
+  const ryIn=Math.min(92,He*.14),ryOut=Math.min(340,He*.44);
+  const dhIn=Math.min(98,We*.15),dhOut=Math.min(380,We*.47);
+  const dvIn=Math.min(98,He*.15),dvOut=Math.min(380,He*.47);
+  const aL=clmp((dhOut-dL)/(dhOut-dhIn),0,1),aR=clmp((dhOut-dR)/(dhOut-dhIn),0,1);
+  const aT=clmp((dvOut-dT)/(dvOut-dvIn),0,1),aB=clmp((dvOut-dB)/(dvOut-dvIn),0,1);
+  const mX=clmp((dH-rxIn)/(rxOut-rxIn),0,1),mY=clmp((dV-ryIn)/(ryOut-ryIn),0,1);
+  const sT=aT*mX,sB=aB*mX,sL=aL*mY,sR=aR*mY;
+  let edge='b',edgeScore=sB;
+  if(sT>edgeScore){edge='t';edgeScore=sT}
+  if(sL>edgeScore){edge='l';edgeScore=sL}
+  if(sR>edgeScore){edge='r';edgeScore=sR}
+  if(edgeScore<.001)edge=dH/We<dV/He?(dL<dR?'l':'r'):(dT<dB?'t':'b');
+  const corner=(dT<dB?'t':'b')+(dL<dR?'l':'r');
+  const dC=Math.hypot(dH/rxOut,dV/ryOut),dCIn=Math.hypot(rxIn/rxOut,ryIn/ryOut);
+  const cornerProx=clmp((1-dC)/(1-dCIn*.72),0,1);
+  /* openness: 0 in corners (true circle) -> smoothly opens into ellipse -> 1 near any of the 4 edge centers */
+  let tOpen=smth(edgeScore);
+  if(startPos==='f'&&cornerProx<.55&&edgeScore<.5){edge='h';tOpen=Math.max(tOpen,1-smth(cornerProx))}
+  const wantAxis=edge==='l'?'l':edge==='r'?'r':'h';
+  const near=Math.max(edgeScore,cornerProx);
+  /* proximity-accelerated stiffness: gentle hint far away, increasingly fast & snappy as finger gets closer */
+  const edgeAcc=edgeScore>.5?Math.pow((edgeScore-.5)*2,1.55):0;
+  const cornerAcc=Math.max(cornerProx,edgeScore<=.5?Math.pow((.5-edgeScore)*2,1.55):0);
+  const kOpen=130+490*Math.max(edgeAcc,cornerAcc);
+  return{edge,wantAxis,corner,edgeScore,cornerProx,tOpen,near,kOpen}}
+/* unified spring state for 60/120Hz zero-jolt morphing */
+const MK={init:false,cx:0,cy:0,vx:0,vy:0,open:1,vOpen:0,axis:'h',corner:'bl',tcx:0,tcy:0,tOpen:1,wantAxis:'h',drag:false,nearC:false,kPos:250,zPos:.86,kOpen:230,zOpen:.84,raf:0,last:0,dragState:null,elB:null,elC:null,elH:null,elX:null};
+function mkSetDomClass(){const fd=mkFullDims(MK.axis),cls=[];
+  if(!MK.drag&&MK.open<.08&&MK.tOpen<.08){cls.push('c',MK.corner||'bl')}
+  else cls.push(MK.axis==='h'?(CFG.mkPos==='t'?'t':CFG.mkPos==='f'?'f':'b'):MK.axis);
+  if(MK.axis==='h'&&fd.w<680)cls.push('narrow');
+  if(MK.drag)cls.push('drag');
+  if(MK.drag&&MK.nearC)cls.push('near-c');
+  const next=cls.join(' ');if(mk.className!==next)mk.className=next;
+  if(mk.dataset.corner!==(MK.corner||'bl'))mk.dataset.corner=MK.corner||'bl';
+  mk.style.setProperty('--mk-fw',fd.w+'px');mk.style.setProperty('--mk-fh',fd.h+'px')}
+function mkPaint(){
+  const sh=mkShape(MK.open,MK.axis),sa=SAI();
+  const lx=clmp(MK.cx-sh.w/2,4+sa.l,innerWidth-sh.w-4-sa.r);
+  const ty=clmp(MK.cy-sh.h/2,4+sa.t,innerHeight-sh.h-4-sa.b);
+  mk.style.transform=`translate3d(${lx.toFixed(2)}px,${ty.toFixed(2)}px,0)`;
+  mk.style.width=sh.w.toFixed(2)+'px';
+  mk.style.height=sh.h.toFixed(2)+'px';
+  mk.style.borderRadius=sh.r.toFixed(2)+'px';
+  const o=clmp(MK.open,0,1);
+  const bOp=clmp((o-.24)/.42,0,1),bSc=.78+.22*bOp;
+  const cOp=clmp((.28-o)/.22,0,1),cSc=.70+.30*cOp;
+  const hOp=clmp((o-.52)/.32,0,1);
+  if(MK.elB){MK.elB.style.opacity=bOp.toFixed(3);MK.elB.style.transform=`translate3d(-50%,-50%,0) scale(${bSc.toFixed(4)})`;MK.elB.style.pointerEvents=o>.55&&!MK.drag?'auto':'none'}
+  if(MK.elC){MK.elC.style.opacity=cOp.toFixed(3);MK.elC.style.transform=`scale(${cSc.toFixed(4)})`;MK.elC.style.pointerEvents=o<=.55&&!MK.drag?'auto':'none'}
+  if(MK.elH){MK.elH.style.opacity=hOp.toFixed(3);MK.elH.style.pointerEvents=o>.45?'auto':'none'}
+  if(MK.elX){MK.elX.style.opacity=hOp.toFixed(3);MK.elX.style.pointerEvents=o>.65&&!MK.drag?'auto':'none'}
+  mkSetDomClass()}
+function mkStep(now){
+  const dt=Math.min(.045,(now-(MK.last||now))/1000);MK.last=now;
+  /* during drag, continuously evaluate the finger's proximity field every frame */
+  if(MK.drag&&MK.dragState){
+    const s=MK.dragState;
+    if(s.moved){
+      const movedDist=Math.hypot(s.px-s.sx,s.py-s.sy),blend=smth(movedDist/110);
+      const ex=s.px+s.offX*(1-blend),ey=s.py+s.offY*(1-blend);
+      const f=mkField(ex,ey,s.startPos);
+      MK.tOpen=f.tOpen;MK.wantAxis=f.wantAxis;MK.corner=f.corner;MK.kOpen=f.kOpen;MK.zOpen=.91;
+      MK.nearC=f.cornerProx>.52&&f.edgeScore<.48;
+      /* keep grabbed point glued to finger when open, and center the circle smoothly under the fingertip as it collapses */
+      const sh=mkShape(MK.open,MK.axis),oc=clmp(MK.open,0,1);
+      const fx=.5+(s.fx0-.5)*oc,fy=.5+(s.fy0-.5)*oc;
+      let tcx=s.px+(.5-fx)*sh.w,tcy=s.py+(.5-fy)*sh.h;
+      /* subtle magnetic attraction toward the active dock target as finger gets close */
+      const mag=Math.pow(f.near,2.6)*.22;
+      if(mag>.005){
+        const dockMode=f.cornerProx>f.edgeScore?'c':(f.edge==='h'?'b':f.edge);
+        const dc=mkDockCenter(dockMode,f.corner);
+        tcx+=(dc.cx-tcx)*mag;tcy+=(dc.cy-tcy)*mag}
+      const sa=SAI();
+      MK.tcx=clmp(tcx,6+sa.l+sh.w/2,innerWidth-6-sa.r-sh.w/2);
+      MK.tcy=clmp(tcy,6+sa.t+sh.h/2,innerHeight-6-sa.b-sh.h/2);
+      MK.kPos=520+220*f.near;MK.zPos=.94}}
+  /* fixed sub-steps (<=4ms) for rock-solid spring stability at 60Hz and 120Hz ProMotion */
+  const n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;
+  for(let i=0;i<n;i++){
+    /* if layout axis needs to switch (horizontal <-> vertical), collapse cleanly into a true circle (<=0.025), swap silently, then open */
+    const needSwap=MK.wantAxis!==MK.axis&&MK.tOpen>.08;
+    let effOpen=MK.tOpen,kO=MK.kOpen,zO=MK.zOpen;
+    if(needSwap){
+      if(MK.open<=.025){MK.axis=MK.wantAxis;if(MK.dragState){MK.dragState.fx0=.5;MK.dragState.fy0=.5}MK.vOpen=Math.max(0,MK.vOpen)}
+      else{effOpen=-.12;kO=Math.max(kO,680);zO=.92}}
+    const cO=2*zO*Math.sqrt(kO);
+    MK.vOpen+=((effOpen-MK.open)*kO-MK.vOpen*cO)*h;
+    MK.open=clmp(MK.open+MK.vOpen*h,0,1.06);
+    if(MK.wantAxis!==MK.axis&&MK.open<=.025){MK.axis=MK.wantAxis;if(MK.dragState){MK.dragState.fx0=.5;MK.dragState.fy0=.5}if(MK.vOpen<0)MK.vOpen=0}
+    const cP=2*MK.zPos*Math.sqrt(MK.kPos);
+    MK.vx+=((MK.tcx-MK.cx)*MK.kPos-MK.vx*cP)*h;MK.cx+=MK.vx*h;
+    MK.vy+=((MK.tcy-MK.cy)*MK.kPos-MK.vy*cP)*h;MK.cy+=MK.vy*h}
+  mkPaint();
+  const done=!MK.drag&&MK.axis===MK.wantAxis&&Math.abs(MK.tcx-MK.cx)<.25&&Math.abs(MK.tcy-MK.cy)<.25&&Math.abs(MK.vx)<1.5&&Math.abs(MK.vy)<1.5&&Math.abs(MK.tOpen-MK.open)<.002&&Math.abs(MK.vOpen)<.01;
+  if(done){MK.cx=MK.tcx;MK.cy=MK.tcy;MK.vx=MK.vy=0;MK.open=MK.tOpen;MK.vOpen=0;MK.raf=0;mkPaint();return}
+  MK.raf=requestAnimationFrame(mkStep)}
+function mkWake(){if(!MK.raf){MK.last=performance.now();MK.raf=requestAnimationFrame(mkStep)}}
+function mkApply(p,corner,fx,fy,opts){
   if(p==='c'){if(CFG.mkPos&&CFG.mkPos!=='c')CFG.mkPrev=CFG.mkPos;CFG.mkCorner=corner||CFG.mkCorner||'bl'}
   if(p==='f'&&fx!=null){CFG.mkX=fx;CFG.mkY=fy}
   CFG.mkPos=p;
-  const d=mkDims(p),b=mkBase(p,CFG.mkCorner,d);
-  if(p==='f'){CFG.mkX=b.x/innerWidth;CFG.mkY=b.y/innerHeight}
-  mk.className=mkClass(p,CFG.mkCorner,d,false);
-  mk.style.transform='';mk.style.left=b.x+'px';mk.style.top=b.y+'px';mk.style.width=d.w+'px';mk.style.height=d.h+'px';
+  const d=mkDims(p),dc=mkDockCenter(p,CFG.mkCorner);
+  if(p==='f'){CFG.mkX=(dc.cx-d.w/2)/innerWidth;CFG.mkY=(dc.cy-d.h/2)/innerHeight}
+  const wantAxis=p==='c'?MK.axis:mkAxisOf(p),tOpen=p==='c'?0:1;
+  MK.tcx=dc.cx;MK.tcy=dc.cy;MK.tOpen=tOpen;MK.wantAxis=wantAxis;
+  if(p==='c')MK.corner=CFG.mkCorner||'bl';
+  else if(p==='l')MK.corner=(MK.cy>innerHeight/2?'b':'t')+'l';
+  else if(p==='r')MK.corner=(MK.cy>innerHeight/2?'b':'t')+'r';
+  MK.kPos=opts&&opts.kPos||340;MK.zPos=opts&&opts.zPos||.84;
+  MK.kOpen=opts&&opts.kOpen||340;MK.zOpen=opts&&opts.zOpen||.84;
+  if(opts&&opts.vx)MK.vx+=opts.vx;
+  if(opts&&opts.vy)MK.vy+=opts.vy;
   MODES.forEach(q=>document.body.classList.toggle('mk-'+q,q===p));
   CORNERS.forEach(q=>document.body.classList.toggle('mk-'+q,p==='c'&&CFG.mkCorner===q));
+  const instant=!MK.init||(opts&&opts.instant)||mkNoMotion()||document.body.classList.contains('nodoc');
+  if(instant){if(MK.raf){cancelAnimationFrame(MK.raf);MK.raf=0}MK.init=true;MK.cx=dc.cx;MK.cy=dc.cy;MK.vx=MK.vy=0;MK.open=tOpen;MK.vOpen=0;MK.axis=wantAxis;mkPaint()}
+  else mkWake();
   saveCfg();mkSync()}
 function mkPlace(p,a,b){if(p==='c')return mkApply('c',a||CFG.mkCorner||'bl');if(p==='f')return mkApply('f',null,a!=null?a:CFG.mkX,b!=null?b:CFG.mkY);return mkApply(p)}
 function mkExpand(){const prev=CFG.mkPrev&&CFG.mkPrev!=='c'?CFG.mkPrev:'b';if(prev==='f')mkApply('f',null,CFG.mkX,CFG.mkY);else mkApply(prev)}
-function mkMinimize(on){if(!on){mkExpand();return}const r=mk.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;mkApply('c',(cy>innerHeight/2?'b':'t')+(cx>innerWidth/2?'r':'l'))}
-function mkZone(x,y,cur){const W=innerWidth,H=innerHeight,sa=SAI(),
-  c=Math.min(110,Math.min(W,H)*.16)*(cur==='c'?1.25:1),
-  m=Math.min(96,Math.min(W,H)*.15)*(cur&&cur!=='f'&&cur!=='c'?1.22:1),
-  l=x<c+sa.l,r=x>W-c-sa.r,t=y<c+sa.t+36,b=y>H-c-sa.b;
-  if((l||r)&&(t||b))return{m:'c',corner:(b?'b':'t')+(l?'l':'r')};
-  if(x<m+sa.l)return{m:'l'};if(x>W-m-sa.r)return{m:'r'};if(y<m+sa.t+44)return{m:'t'};if(y>H-m-sa.b)return{m:'b'};return{m:'f'}}
-function mkSnapZone(x,y){const W=innerWidth,H=innerHeight;if(x<W*.24)return'l';if(x>W*.76)return'r';return y<H*.45?'t':'b'}
+function mkMinimize(on){if(!on){mkExpand();return}mkApply('c',(MK.cy>innerHeight/2?'b':'t')+(MK.cx>innerWidth/2?'r':'l'))}
 function mkSync(){if(!mk||!mk.querySelector||!mk.querySelector('#mkTips'))return;
   const t=S.tool,y=S.ps.y,on={pen:t==='pen'&&y==='f',fine:t==='pen'&&y==='b',marker:t==='pen'&&y==='m',brush:t==='pen'&&y==='r',pencil:t==='pen'&&y==='p',hl:t==='hl',er:t==='er',ruler:R.on};
   $$('#mkTips .tk').forEach(b=>b.classList.toggle('on',!!on[b.dataset.k]));
@@ -1006,7 +1127,7 @@ function mkSync(){if(!mk||!mk.querySelector||!mk.querySelector('#mkTips'))return
   const st=mk.style;st.setProperty('--cur',cur);st.setProperty('--c-pen',pc('f'));st.setProperty('--c-fine',pc('b'));st.setProperty('--c-marker',pc('m'));st.setProperty('--c-brush',pc('r'));st.setProperty('--c-pencil',pc('p'));st.setProperty('--c-hl',S.col.hl);
   const cc=$('#mkCc');if(cc&&/^#[0-9a-f]{6}$/i.test(cur))cc.value=cur;
   const v=$('#mkHlV');if(v)v.textContent=Math.round(S.w.hl);
-  const cp=$('#mkCpt'),nh=cptHTML();if(cp.dataset.h!==nh){cp.dataset.h=nh;cp.innerHTML=nh;if(cp.animate&&document.body.dataset.motion!=='o')cp.animate([{scale:.35,rotate:'-35deg',opacity:0},{scale:1.08,rotate:'3deg',opacity:1,offset:.72},{scale:1,rotate:'0deg',opacity:1}],{duration:440,easing:'ease-out'})}
+  const cp=$('#mkCpt'),nh=cptHTML();if(cp.dataset.h!==nh){cp.dataset.h=nh;cp.innerHTML=nh;if(MK.open<.45&&cp.animate&&!mkNoMotion())cp.animate([{scale:.45,rotate:'-28deg',opacity:0},{scale:1.08,rotate:'3deg',opacity:1,offset:.72},{scale:1,rotate:'0deg',opacity:1}],{duration:380,easing:'ease-out'})}
   $$('#mkCols .sc[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c.toLowerCase()===cur.toLowerCase()))}
 function mkRebuild(){const fresh=mk.cloneNode(false);mk.replaceWith(fresh);mk=fresh;
   const TIPK=['pen','fine','marker','brush','hl','er','pencil','ruler'];
@@ -1020,6 +1141,7 @@ function mkRebuild(){const fresh=mk.cloneNode(false);mk.replaceWith(fresh);mk=fr
   <div class="mkg"><button class="mkb" id="mkLasso" aria-label="投げ縄で選択"><i data-i="lasso_select"></i></button><button class="mkb" id="mkAdd" aria-label="追加"><i data-i="plus"></i></button><button class="mkb" id="mkMore" aria-label="その他"><i data-i="more_horiz"></i></button></div>
 </div>
 <button class="mkcpt" id="mkCpt" aria-label="ツールバーを開く"></button>`;
+  MK.elB=$('#mkBody');MK.elC=$('#mkCpt');MK.elH=$('#mkh');MK.elX=$('#mkX');
   icons(mk)}
 function mkColor(c){if(S.ls){const i=S.ls.i;S.ls.set.forEach(s=>s.c=c);commit();ink(i);drawBox(i,S.ls.b);return}
   const okT=['pen','hl','shape','hlt','ult','stt','text'];if(!S.tb&&!okT.includes(S.tool))setTool('pen');setColor(c,true);mkSync()}
@@ -1042,65 +1164,51 @@ function mkWire(){
   $('#mkX').onclick=e=>{e.stopPropagation();mkMinimize(true)};
   btns();mkDrag()}
 function mkDrag(){
-  let s=null,raf=0,last=0;
-  /* live-morphing drag loop: glides under the finger at 60/120fps and morphs dynamically between horizontal, vertical, and corner badge */
-  const frame=now=>{if(!s)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
-    if(s.moved){
-      const z=mkZone(s.px,s.py,s.zone),k=z.m+(z.corner||'');
-      if(k!==s.candK){s.candK=k;s.candT=now}
-      const cur=s.zone+(s.zone==='c'?s.corner:'');
-      if(k!==cur&&now-s.candT>=85){
-        const r0=mk.getBoundingClientRect(),wasC=s.zone==='c',isC=z.m==='c';
-        const fx=wasC||isC?.5:Math.max(.15,Math.min(.85,r0.width?s.gx/r0.width:.5));
-        const fy=wasC||isC?.5:Math.max(.15,Math.min(.85,r0.height?s.gy/r0.height:.5));
-        s.zone=z.m;s.corner=z.corner||s.corner;
-        const d=mkDims(s.zone);
-        mk.className=mkClass(s.zone,s.corner,d,true);
-        mk.style.width=d.w+'px';mk.style.height=d.h+'px';
-        s.tw=d.w;s.th=d.h;s.gxT=fx*d.w;s.gyT=fy*d.h}
-      const fg=1-Math.exp(-dt*14),fp=1-Math.exp(-dt*20);
-      s.gx+=(s.gxT-s.gx)*fg;s.gy+=(s.gyT-s.gy)*fg;
-      const sa=SAI(),tx=Math.max(6+sa.l,Math.min(innerWidth-s.tw-6-sa.r,s.px-s.gx)),ty=Math.max(6+sa.t,Math.min(innerHeight-s.th-6-sa.b,s.py-s.gy));
-      s.x+=(tx-s.x)*fp;s.y+=(ty-s.y)*fp;
-      mk.style.transform=`translate3d(${(s.x-s.bx).toFixed(2)}px,${(s.y-s.by).toFixed(2)}px,0)`}
-    raf=requestAnimationFrame(frame)};
+  /* prevent Safari rubber-band scroll when grabbing the toolbar with a finger */
+  mk.addEventListener('touchmove',e=>{if(!e.target.closest('#mk.narrow .mkt,input')&&e.cancelable)e.preventDefault()},{passive:false});
   mk.addEventListener('pointerdown',e=>{
-    if(e.button||s)return;
+    if(e.button||MK.dragState)return;
     const onH=!!e.target.closest('#mkh'),onC=!!e.target.closest('#mkCpt'),onB=!e.target.closest('button,input,label,.tk,.sc,.pop');
-    if(!(onH||onC||(onB&&CFG.mkPos!=='c')))return;
+    if(!(onH||onC||(onB&&MK.open>.35)))return;
     e.preventDefault();cap(mk,e.pointerId);
-    /* capture exact visual rect even mid-transition so grabbing never jumps */
-    const r=mk.getBoundingClientRect();
-    mk.classList.add('drag');
-    mk.style.transform='';mk.style.left=r.left+'px';mk.style.top=r.top+'px';mk.style.width=r.width+'px';mk.style.height=r.height+'px';
-    void mk.offsetWidth;
-    const gx=e.clientX-r.left,gy=e.clientY-r.top;
-    s={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,moved:false,onH,onC,startPos:CFG.mkPos,zone:CFG.mkPos,corner:CFG.mkCorner||'bl',
-       gx,gy,gxT:gx,gyT:gy,x:r.left,y:r.top,bx:r.left,by:r.top,candK:null,candT:0,tw:r.width,th:r.height};
-    MK_DRAG=true;last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)});
+    closePop();menu.classList.add('off');
+    const r=mk.getBoundingClientRect(),now=performance.now();
+    const fx0=r.width?clmp((e.clientX-r.left)/r.width,.08,.92):.5;
+    const fy0=r.height?clmp((e.clientY-r.top)/r.height,.08,.92):.5;
+    MK.cx=r.left+r.width/2;MK.cy=r.top+r.height/2;
+    MK.dragState={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,lx:e.clientX,ly:e.clientY,lt:now,fvx:0,fvy:0,
+      moved:false,onH,onC,startPos:CFG.mkPos||'b',fx0,fy0,offX:MK.cx-e.clientX,offY:MK.cy-e.clientY};
+    MK.drag=MK_DRAG=true;MK.nearC=false;mkPaint();mkWake()});
   mk.addEventListener('pointermove',e=>{
-    if(!s||e.pointerId!==s.id)return;
-    if(!s.moved&&Math.hypot(e.clientX-s.sx,e.clientY-s.sy)<6)return;
-    s.moved=true;s.px=e.clientX;s.py=e.clientY});
+    const s=MK.dragState;if(!s||e.pointerId!==s.id)return;
+    const now=performance.now(),dt=Math.max(.004,(now-s.lt)/1000);
+    if(!s.moved&&Math.hypot(e.clientX-s.sx,e.clientY-s.sy)<4)return;
+    if(!s.moved){s.moved=true;$('#props').classList.add('off')}
+    const vx=(e.clientX-s.lx)/dt,vy=(e.clientY-s.ly)/dt;
+    s.fvx=s.fvx*.62+vx*.38;s.fvy=s.fvy*.62+vy*.38;
+    s.lx=s.px=e.clientX;s.ly=s.py=e.clientY;s.lt=now;
+    mkWake()});
   const up=e=>{
-    if(!s||e.pointerId!==s.id)return;
-    cancelAnimationFrame(raf);const d=s;s=null;
-    if(!d.moved){mk.classList.remove('drag');mk.style.transform='';MK_DRAG=false;
-      if(d.onC)mkExpand();else if(d.onH)mkMinimize(true);else mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);return}
-    /* freeze at exact current visual rect, then spring-glide smoothly into the docked target */
-    const vr=mk.getBoundingClientRect();
-    mk.style.transform='';mk.style.left=vr.left+'px';mk.style.top=vr.top+'px';mk.style.width=vr.width+'px';mk.style.height=vr.height+'px';
-    mk.classList.remove('drag');void mk.offsetWidth;
-    MK_DRAG=false;
-    const z=mkZone(d.px,d.py,d.zone);
-    if(z.m==='c')mkApply('c',z.corner||d.corner);
-    else if(z.m==='f'){
-      if(d.startPos==='f')mkApply('f',null,vr.left/innerWidth,vr.top/innerHeight);
-      else mkApply(mkSnapZone(d.px,d.py))}
-    else mkApply(z.m)};
+    const s=MK.dragState;if(!s||e.pointerId!==s.id)return;
+    MK.dragState=null;MK.drag=MK_DRAG=false;MK.nearC=false;
+    if(!s.moved){
+      if(s.onC)mkExpand();else if(s.onH)mkMinimize(true);else mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);
+      return}
+    /* dampen flick velocity if the finger paused before lifting */
+    const pause=performance.now()-s.lt,decay=pause>75?0:clmp(1-pause/75,0,1);
+    const vx=s.fvx*decay,vy=s.fvy*decay;
+    const movedDist=Math.hypot(s.px-s.sx,s.py-s.sy),blend=smth(movedDist/110);
+    const projX=clmp(s.px+s.offX*(1-blend)+clmp(vx*.14,-280,280),0,innerWidth);
+    const projY=clmp(s.py+s.offY*(1-blend)+clmp(vy*.14,-280,280),0,innerHeight);
+    const f=mkField(projX,projY,s.startPos);
+    const dropOpts={vx:clmp(vx*.35,-1200,1200),vy:clmp(vy*.35,-1200,1200),kPos:350,zPos:.83,kOpen:360,zOpen:.83};
+    if(f.cornerProx>=.42&&f.edgeScore<.48)mkApply('c',f.corner,null,null,dropOpts);
+    else if(s.startPos==='f'&&f.edgeScore<.45&&f.cornerProx<.35){
+      const d=mkDims('f');mkApply('f',null,(MK.cx-d.w/2)/innerWidth,(MK.cy-d.h/2)/innerHeight,dropOpts)}
+    else mkApply(f.edge==='h'?'b':f.edge,null,null,null,dropOpts)};
   mk.addEventListener('pointerup',up);mk.addEventListener('pointercancel',up)}
-let mkRz;const mkRe=()=>{cancelAnimationFrame(mkRz);mkRz=requestAnimationFrame(()=>{if(!MK_DRAG&&mk&&CFG.mkPos&&!document.body.classList.contains('nodoc'))mkApply(CFG.mkPos,CFG.mkCorner,CFG.mkX,CFG.mkY)})};
-addEventListener('resize',mkRe);addEventListener('orientationchange',mkRe);
+let mkRz;const mkRe=inst=>{cancelAnimationFrame(mkRz);mkRz=requestAnimationFrame(()=>{if(!MK_DRAG&&mk&&CFG.mkPos&&!document.body.classList.contains('nodoc'))mkApply(CFG.mkPos,CFG.mkCorner,CFG.mkX,CFG.mkY,{instant:!!inst})})};
+addEventListener('resize',()=>mkRe(true));addEventListener('orientationchange',()=>mkRe(true));
 let lastBH=document.body.classList.contains('barhide');
-new MutationObserver(()=>{const bh=document.body.classList.contains('barhide');if(bh!==lastBH){lastBH=bh;if(!document.body.classList.contains('nodoc')&&(CFG.mkPos==='t'||(CFG.mkPos==='c'&&(CFG.mkCorner||'')[0]==='t')||CFG.mkPos==='l'||CFG.mkPos==='r'))mkRe()}}).observe(document.body,{attributes:true,attributeFilter:['class']});
-mkRebuild();mkWire();mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);
+new MutationObserver(()=>{const bh=document.body.classList.contains('barhide');if(bh!==lastBH){lastBH=bh;if(!document.body.classList.contains('nodoc')&&(CFG.mkPos==='t'||(CFG.mkPos==='c'&&(CFG.mkCorner||'')[0]==='t')||CFG.mkPos==='l'||CFG.mkPos==='r'))mkRe(false)}}).observe(document.body,{attributes:true,attributeFilter:['class']});
+mkRebuild();mkWire();mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY,{instant:true});
