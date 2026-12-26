@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400..600,1,0&display=block">
 <link rel="stylesheet" href="style.css">
 <title>PDF Studio</title>
 </head>
@@ -29,11 +29,12 @@
   <div class="dg">
     <button class="ib" id="bHome" aria-label="ホーム"><i data-i="home"></i></button>
     <span class="vsep"></span>
-    <button class="tabb" id="bTabEdit">編集</button>
-    <button class="tabb" id="bTabExp">書き出し</button>
-    <button class="tabb" id="bTabFill">入力と署名</button>
-    <button class="tabb" id="bTabTools">その他のツール</button>
+    <button class="tabb" id="bTabEdit"><i data-i="edit_document"></i><span>編集</span></button>
+    <button class="tabb" id="bTabExp"><i data-i="ios_share"></i><span>書き出し</span></button>
+    <button class="tabb" id="bTabFill"><i data-i="draw"></i><span>入力と署名</span></button>
+    <button class="tabb" id="bTabTools"><i data-i="apps"></i><span>ツール</span></button>
     <span class="grow"></span>
+    <button class="ib" id="bLiquid" aria-label="Liquid Mode"><i data-i="water_drop"></i></button>
     <button class="ib" id="bUndo" aria-label="元に戻す"><i data-i="undo"></i></button>
     <button class="ib" id="bRedo" aria-label="やり直す"><i data-i="redo"></i></button>
     <span class="vsep"></span>
@@ -43,9 +44,10 @@
     <button class="ib" id="bMore" aria-label="その他"><i data-i="more_horiz"></i></button>
   </div>
   <div class="hg">
-    <img class="blogo" src="icons/icon-192.png" alt="" width="40" height="40">
+    <div class="brand"><img class="blogo" src="icons/icon-192.png" alt="" width="36" height="36"><span>PDF Studio</span></div>
     <span class="grow"></span>
-    <button class="ib" id="bSet" aria-label="設定"><i data-i="gear"></i></button>
+    <button class="ib tonal-ib" id="bHGuide" aria-label="使い方ガイド"><i data-i="help"></i></button>
+    <button class="ib tonal-ib" id="bSet" aria-label="設定"><i data-i="gear"></i></button>
   </div>
   <span id="title" hidden></span>
 </header>
@@ -64,15 +66,20 @@
     <button id="bFull"><i data-i="full"></i>全画面</button>
   </div>
   <hr>
+  <button id="bLiqM"><i data-i="water_drop"></i>Liquid Mode で読む</button>
   <button id="bRead"><i data-i="volume_up"></i>読み上げ</button>
   <button id="bAuto"><i data-i="swipe_vertical"></i>自動スクロール</button>
   <button id="bHide"><i data-i="visibility_off"></i>書き込みを隠す</button>
+  <hr>
   <button id="bOrg"><i data-i="org"></i>ページを整理</button>
+  <button id="bCropM"><i data-i="crop"></i>ページをトリミング</button>
   <button id="bCmp"><i data-i="compress"></i>PDFを圧縮</button>
   <button id="bMrg"><i data-i="merge"></i>ファイルを結合</button>
   <button id="bSpl"><i data-i="call_split"></i>PDFを分割</button>
+  <button id="bSumM"><i data-i="summarize"></i>文書サマリー・分析</button>
   <button id="bInfo"><i data-i="info"></i>詳細情報</button>
   <hr>
+  <button id="bExpHub"><i data-i="output"></i>PDFを書き出し（形式を選択）</button>
   <button id="bSend"><i data-i="ios_share"></i>コピーを送信</button>
   <button id="bExp"><i data-i="dl"></i>コピーを保存</button>
   <button id="bPrint"><i data-i="print"></i>印刷</button>
@@ -93,21 +100,86 @@
 </aside>
 
 <section id="home">
-  <div class="hv hv-home"><h1 class="greet">ようこそ</h1><p class="gsub">次におこなう操作を選択してください。</p><div id="qt"></div></div>
-  <div class="hv hv-files gh"><h1 class="greet">ファイル</h1><button class="ib" id="gtog" aria-label="表示切替"><i data-i="grid_view"></i></button></div>
-  <label class="sbar hv hv-search"><i data-i="search"></i><input id="hq" type="search" placeholder="ファイル名で検索"></label>
-  <nav class="htabs hv hv-home hv-files" id="htabs"><button class="on" data-t="recent">最近使用したファイル</button><button data-t="star">スター付き</button></nav>
-  <div class="chips hv hv-files" id="hch"><button class="on" data-s="date">新しい順</button><button data-s="name">名前順</button><button data-s="size">サイズ順</button></div>
-  <div id="recent"></div>
-  <div id="fts"></div>
-  <div class="drop">PDF・画像をここにドロップして開く</div>
+  <div class="flayout">
+    <aside id="fside" class="hv hv-files">
+      <h1 class="fsh">ファイルの場所</h1>
+      <label class="sbar fsbar"><i data-i="search"></i><input id="fq" type="search" placeholder="ファイル名を検索"></label>
+      <nav class="flocs" id="flocs">
+        <button class="floc on" data-loc="all"><span class="fli c-blue"><i data-i="tablet_mac"></i></span><span class="fln">この iPad</span><b class="flc" id="cntAll">0</b></button>
+        <button class="floc" data-loc="recent"><span class="fli c-indigo"><i data-i="schedule"></i></span><span class="fln">最近使用したファイル</span><b class="flc" id="cntRec">0</b></button>
+        <button class="floc" data-loc="star"><span class="fli c-amber"><i data-i="star"></i></span><span class="fln">スター付き</span><b class="flc" id="cntStar">0</b></button>
+        <button class="floc" data-loc="annot"><span class="fli c-purple"><i data-i="edit_note"></i></span><span class="fln">書き込みあり</span><b class="flc" id="cntAnn">0</b></button>
+      </nav>
+      <div class="fssep"></div>
+      <div class="fslbl">読み込み・作成</div>
+      <nav class="flocs">
+        <button class="floc" data-act="open"><span class="fli c-teal"><i data-i="folder_open"></i></span><span class="fln">iPad ファイルを開く</span><i class="fla" data-i="chevron_right"></i></button>
+        <button class="floc" data-act="img"><span class="fli c-green"><i data-i="photo_library"></i></span><span class="fln">写真からPDF作成</span><i class="fla" data-i="chevron_right"></i></button>
+        <button class="floc" data-act="cam"><span class="fli c-cyan"><i data-i="photo_camera"></i></span><span class="fln">カメラでスキャン</span><i class="fla" data-i="chevron_right"></i></button>
+        <button class="floc" data-act="note"><span class="fli c-rose"><i data-i="note_add"></i></span><span class="fln">新規ノートを作成</span><i class="fla" data-i="chevron_right"></i></button>
+      </nav>
+    </aside>
+
+    <div class="fcol">
+      <div class="hv hv-home">
+        <h1 class="greet">ようこそ</h1>
+        <div id="hcards"></div>
+        <p class="gsub">次におこなう操作を選択してください。</p>
+        <div id="qt"></div>
+      </div>
+
+      <div class="hv hv-files fhead">
+        <div class="fhtop">
+          <h2 id="fTitle">この iPad</h2>
+          <div class="fhact">
+            <button class="tonal-sm" id="bBulk"><i data-i="check_box"></i><span>選択</span></button>
+            <div class="vtog" id="vtog" role="group" aria-label="表示切替">
+              <button data-g="0" class="on" aria-label="リスト表示"><i data-i="view_list"></i></button>
+              <button data-g="1" aria-label="グリッド表示"><i data-i="grid_view"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="chips" id="hch">
+          <button class="on" data-s="date">新しい順</button>
+          <button data-s="name">名前順</button>
+          <button data-s="size">サイズ順</button>
+        </div>
+        <div id="fbulk" hidden>
+          <span id="fbulkCnt">0件選択</span>
+          <span class="grow"></span>
+          <button class="tonal-sm" id="bBulkMrg"><i data-i="merge"></i>結合</button>
+          <button class="tonal-sm danger" id="bBulkDel"><i data-i="delete"></i>削除</button>
+          <button class="tonal-sm" id="bBulkCan">完了</button>
+        </div>
+      </div>
+
+      <div class="hv hv-search shhead">
+        <h1 class="greet">検索</h1>
+        <label class="sbar"><i data-i="search"></i><input id="hq" type="search" placeholder="ファイル名やPDF内の本文を検索"></label>
+      </div>
+
+      <div class="htabbar hv hv-home">
+        <nav class="htabs" id="htabs">
+          <button class="on" data-t="recent">最近使用したファイル</button>
+          <button data-t="star">スター付き</button>
+          <button data-t="all">この iPad</button>
+          <button data-t="annot">書き込みあり</button>
+        </nav>
+        <button class="ib" id="hMoreSort" aria-label="並び替え"><i data-i="sort"></i></button>
+      </div>
+
+      <div id="recent"></div>
+      <div id="fts"></div>
+      <div class="drop"><i data-i="upload_file"></i><span>PDF・画像をここにドロップして開く</span></div>
+    </div>
+  </div>
 </section>
 
 <nav id="bnav">
-  <button class="bi on" data-v="home"><i data-i="home"></i><span>ホーム</span></button>
-  <button class="bi" data-v="files"><i data-i="folder"></i><span>ファイル</span></button>
-  <button class="bi" data-v="search"><i data-i="search"></i><span>検索</span></button>
-  <button class="bi" data-v="tools"><i data-i="apps"></i><span>ツール</span></button>
+  <button class="bi on" data-v="home"><span class="bip"><i data-i="home"></i></span><span>ホーム</span></button>
+  <button class="bi" data-v="files"><span class="bip"><i data-i="folder"></i></span><span>ファイル</span></button>
+  <button class="bi" data-v="search"><span class="bip"><i data-i="search"></i></span><span>検索</span></button>
+  <button class="bi" data-v="tools"><span class="bip"><i data-i="apps"></i></span><span>ツール</span></button>
 </nav>
 <button id="fab" aria-label="新規・開く"><i data-i="plus"></i></button>
 <div id="fabm" class="off">
@@ -175,8 +247,27 @@
 </section>
 
 <section id="tools">
-  <header class="obar"><button class="ib" id="tClose" aria-label="閉じる"><i data-i="close"></i></button><div style="font-size:22px;font-weight:700">ツール</div><input id="tq" class="tq" type="search" placeholder="ツールを検索"></header>
+  <header class="obar tbar">
+    <button class="ib" id="tClose" aria-label="閉じる"><i data-i="close"></i></button>
+    <h1 class="ttitle">ツール</h1>
+    <label class="tqwrap"><i data-i="search"></i><input id="tq" class="tq" type="search" placeholder="ツールを検索"></label>
+  </header>
+  <nav id="tcats"></nav>
   <div id="tgrid"></div>
+</section>
+
+<section id="liquid">
+  <header class="obar lbar">
+    <button class="ib" id="lClose" aria-label="閉じる"><i data-i="close"></i></button>
+    <div class="ltitle" id="lTitle">Liquid Mode</div>
+    <div class="lctl">
+      <button class="ib" id="lSm" aria-label="文字を小さく"><i data-i="text_decrease"></i></button>
+      <button class="ib" id="lLg" aria-label="文字を大きく"><i data-i="text_increase"></i></button>
+      <button class="ib" id="lFont" aria-label="書体切替"><i data-i="font_download"></i></button>
+      <button class="ib" id="lRead" aria-label="読み上げ"><i data-i="volume_up"></i></button>
+    </div>
+  </header>
+  <div id="lbody"></div>
 </section>
 
 <button id="exit" aria-label="全画面を終了"><i data-i="close"></i></button>
@@ -187,6 +278,9 @@
 <dialog id="opt"></dialog>
 <dialog id="metad"></dialog>
 <dialog id="guide"></dialog>
+<dialog id="cropd"></dialog>
+<dialog id="sumd"></dialog>
+<dialog id="expd"></dialog>
 <canvas id="laser"></canvas>
 <div id="busy"><div class="bx"><div class="ld"></div><div id="busyT"></div><div class="lp" style="width:150px"><i class="lpf" style="width:100%"></i></div></div></div>
 <div id="toast"></div>
