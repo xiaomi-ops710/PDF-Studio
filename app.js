@@ -45,8 +45,9 @@ async function load(buf,name,ann){
     S.sizes=[];for(let i=1;i<=(n<=200?n:1);i++){const v=(await pdf.getPage(i)).getViewport({scale:1});S.sizes.push({w:v.width,h:v.height})}
     while(S.sizes.length<n)S.sizes.push(S.sizes[0]);
     const sv=ann?null:await DB.get('annots',S.id).catch(()=>0);S.ann=ann||(sv?sv.data:{});S.hist=[JSON.stringify(S.ann)];S.hi=0;
-    document.body.classList.remove('nodoc');$('#title').textContent=name;$('#pTot').textContent=n;$('#pNum').max=n;
-    $('#sres').innerHTML='';$('#sq').value='';S.cur=1;build();S.zoom=1;fit(CFG.fit);btns();setTool('select');setMode('v');bmUpdate();document.body.classList.remove('barhide');S.noHide=Date.now()+1500;if(CFG.mkPos==='f')setTimeout(()=>mkPlace('f'),40);
+    document.body.classList.remove('nodoc','imm','barhide');menu.classList.add('off');closePop();$('#title').textContent=name;$('#pTot').textContent=n;$('#pNum').max=n;$('#pNum').value=1;
+    S.q='';$('#sres').innerHTML='';$('#sq').value='';$('#stabs [data-p=srch]').textContent='検索';S.cur=1;build();S.zoom=1;applyView();fit(CFG.fit);btns();setTool('select');setMode('v');bmUpdate();S.noHide=Date.now()+1500;mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);
+    if(document.body.classList.contains('side')){thumbs();outline();comments()}
     const sp=POS[S.id];if(sp>1&&S.els[sp-1])V.scrollTop=S.els[sp-1].offsetTop-12;
     const th=await thumb(pdf).catch(()=>'');
     DB.put('files',{id:S.id,name,size:S.size,pages:n,date:Date.now(),thumb:th,blob:new Blob([buf],{type:'application/pdf'})}).catch(()=>{});
@@ -77,20 +78,20 @@ let raf;V.addEventListener('scroll',()=>{cancelAnimationFrame(raf);raf=requestAn
 
 /* ---------- zoom / nav ---------- */
 function zoom(z){S.noHide=Date.now()+700;z=Math.min(5,Math.max(.25,z));if(!S.pdf||Math.abs(z-S.zoom)<.005)return;
-  const cx=(V.scrollLeft+V.clientWidth/2)/V.scrollWidth,cy=(V.scrollTop+V.clientHeight/2)/V.scrollHeight;
+  const cx=(V.scrollLeft+V.clientWidth/2)/(V.scrollWidth||1),cy=(V.scrollTop+V.clientHeight/2)/(V.scrollHeight||1);
   S.zoom=z;S.els.forEach((e,i)=>{sizeEl(i);e._z=null;if(e._t){try{e._t.cancel()}catch(_){}}});
   V.scrollLeft=cx*V.scrollWidth-V.clientWidth/2;V.scrollTop=cy*V.scrollHeight-V.clientHeight/2;
   $('#zLbl').textContent=Math.round(z*100)+'%';vis()}
-const off=()=>innerWidth>=700&&!document.body.classList.contains('imm')&&!document.body.classList.contains('nodoc')?176:0,two=()=>CFG.view==='d';
-function fitW(){const s=S.sizes[S.cur-1]||S.sizes[0];const z=(V.clientWidth-32-off()-(two()?CFG.gap:0))/(s.w*(two()?2:1));S.zoom=0;zoom(Math.min(z,3))}
-function fitP(){const s=S.sizes[S.cur-1]||S.sizes[0];S.zoom=0;zoom(Math.min((V.clientWidth-32-off()-(two()?CFG.gap:0))/(s.w*(two()?2:1)),(V.clientHeight-170)/s.h,3))}
-function fit(m){if(m==='p')fitP();else if(m==='z'){S.zoom=0;zoom(1)}else fitW()}
+const off=()=>{if(document.body.classList.contains('imm')||document.body.classList.contains('nodoc'))return 0;const base=innerWidth>=700?176:90;return base+(CFG.mkPos==='l'||CFG.mkPos==='r'?30:0)},two=()=>CFG.view==='d';
+function fitW(){const s=S.sizes[S.cur-1]||S.sizes[0];const z=(V.clientWidth-32-off()-(two()?CFG.gap:0))/(s.w*(two()?2:1));S.zoom=0;zoom(Math.min(z,3));$('#fW').classList.add('on');$('#fP').classList.remove('on')}
+function fitP(){const s=S.sizes[S.cur-1]||S.sizes[0];S.zoom=0;zoom(Math.min((V.clientWidth-32-off()-(two()?CFG.gap:0))/(s.w*(two()?2:1)),(V.clientHeight-170)/s.h,3));$('#fP').classList.add('on');$('#fW').classList.remove('on')}
+function fit(m){if(m==='p')fitP();else if(m==='z'){S.zoom=0;zoom(1);$('#fW').classList.remove('on');$('#fP').classList.remove('on')}else fitW()}
 function go(n,nohist){n=Math.min(S.sizes.length,Math.max(1,n|0));if(!nohist&&n!==S.cur)jpush(S.cur);const e=S.els[n-1];if(e)V.scrollTo({top:e.offsetTop-12,behavior:'smooth'})}
 $('#zIn').onclick=()=>zoom(S.zoom*1.25);$('#zOut').onclick=()=>zoom(S.zoom/1.25);$('#zLbl').onclick=fitW;
 $('#pPrev').onclick=()=>go(S.cur-1,true);$('#pNext').onclick=()=>go(S.cur+1,true);$('#pNum').onchange=e=>go(+e.target.value);
-let g0;V.addEventListener('gesturestart',e=>{e.preventDefault();g0=S.zoom;P.style.transformOrigin=`${V.scrollLeft+V.clientWidth/2}px ${V.scrollTop+V.clientHeight/2}px`});
-V.addEventListener('gesturechange',e=>{e.preventDefault();P.style.transform=`scale(${Math.min(5,Math.max(.25,g0*e.scale))/g0})`});
-V.addEventListener('gestureend',e=>{e.preventDefault();P.style.transform='';zoom(g0*e.scale)});
+let g0=0;V.addEventListener('gesturestart',e=>{if(!S.pdf)return;e.preventDefault();g0=S.zoom;P.style.transformOrigin=`${V.scrollLeft+V.clientWidth/2}px ${V.scrollTop+V.clientHeight/2}px`});
+V.addEventListener('gesturechange',e=>{if(!S.pdf||!g0)return;e.preventDefault();P.style.transform=`scale(${Math.min(5,Math.max(.25,g0*e.scale))/g0})`});
+V.addEventListener('gestureend',e=>{if(!S.pdf||!g0)return;e.preventDefault();P.style.transform='';const nz=g0*e.scale;g0=0;zoom(nz)});
 V.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoom(S.zoom*Math.exp(-e.deltaY/200))}},{passive:false});
 let rzW=innerWidth,rzT;addEventListener('resize',()=>{if(!S.pdf)return;vis();clearTimeout(rzT);rzT=setTimeout(()=>{if(Math.abs(innerWidth-rzW)>40&&CFG.fit!=='z'){rzW=innerWidth;const c=S.cur;fit(CFG.fit);go(c,true)}else rzW=innerWidth},250)});
 
@@ -125,8 +126,8 @@ function eraseAt(p){const r=S.w.er/2,a=A(D.i),out=[];let ch=false;
   if(ch){a.s=out;D.ch=true;ink(D.i)}}
 function end(e){if(!D||e.pointerId!==D.id)return;if(D.lasso){lassoUp(e);return}if(D.laser){laserUp();return}if(D.snip){snipUp(e);return}if(D.s&&D.s.t==='p'&&CFG.snapShape&&Date.now()-(D.lm||0)>550&&D.s.p.length>8){const sh=recognize(D.s);if(sh){D.s=sh;toast('図形に補正しました')}}if(D.s&&D.s.p.length&&!(D.s.t==='s'&&(D.s.p.length<2||Math.hypot(D.s.p[1][0]-D.s.p[0][0],D.s.p[1][1]-D.s.p[0][1])<2))){A(D.i).s.push(D.s);D.ch=true}const ch=D.ch;D=null;if(ch)commit()}
 V.addEventListener('pointerup',end);V.addEventListener('pointercancel',end);
-/* Apple Pencil でスクロールさせない（指のスクロールは維持） */
-['touchstart','touchmove'].forEach(n=>V.addEventListener(n,e=>{if(DRAW.includes(S.tool)&&e.touches[0]&&e.touches[0].touchType==='stylus'&&e.cancelable)e.preventDefault()},{passive:false}));
+/* Apple Pencil でスクロールさせない（指のスクロールは維持、手のひら同時接触も対応） */
+['touchstart','touchmove'].forEach(n=>V.addEventListener(n,e=>{if(DRAW.includes(S.tool)&&e.touches.length&&[...e.touches].some(t=>t.touchType==='stylus')&&e.cancelable)e.preventDefault()},{passive:false}));
 
 /* ---------- text boxes ---------- */
 V.addEventListener('click',e=>{const pg=e.target.closest('.page');if(!pg||e.target.closest('.tb,.gx'))return;
@@ -156,7 +157,7 @@ function tbEl(i,t){const d=document.createElement('div'),c=document.createElemen
 function commit(){S.hist=S.hist.slice(0,S.hi+1);S.hist.push(JSON.stringify(S.ann));if(S.hist.length>40)S.hist.shift();S.hi=S.hist.length-1;btns();save()}
 function undo(d){S.ls=null;const n=S.hi+d;if(n<0||n>=S.hist.length)return;S.hi=n;S.ann=JSON.parse(S.hist[n]);S.els.forEach((e,i)=>{ink(i);txt(i)});btns();save()}
 let st;function save(){clearTimeout(st);st=setTimeout(()=>DB.put('annots',{id:S.id,data:S.ann}).catch(()=>{}),500)}
-function btns(){const u=S.hi<=0,r=S.hi>=S.hist.length-1;$('#bUndo').disabled=u;$('#bRedo').disabled=r;$('#mkUndo').disabled=u;$('#mkRedo').disabled=r}
+function btns(){const u=S.hi<=0,r=S.hi>=S.hist.length-1;$('#bUndo').disabled=u;$('#bRedo').disabled=r;if($('#mkUndo'))$('#mkUndo').disabled=u;if($('#mkRedo'))$('#mkRedo').disabled=r;if($('#bRedo2'))$('#bRedo2').disabled=r}
 $('#bUndo').onclick=()=>undo(-1);$('#bRedo').onclick=()=>undo(1);
 
 /* ---------- tools / props ---------- */
@@ -182,7 +183,7 @@ $('#exit').onclick=()=>{document.body.classList.remove('imm');if(fsOn())(documen
 ['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{if(!fsOn())document.body.classList.remove('imm')}));
 $('#bOpen').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{pick(e.target.files[0]);e.target.value=''};
-$('#bHome').onclick=()=>{const prev=S.pdf;S.pdf=null;if(prev)setTimeout(()=>prev.destroy().catch(()=>{}),500);document.body.classList.add('nodoc');P.innerHTML='';$('#title').textContent='PDF Studio';$('#props').classList.add('off');stopRead();autoScroll(false);document.body.classList.remove('barhide');setHv('home');recent()};
+$('#bHome').onclick=()=>{const prev=S.pdf;S.pdf=null;if(prev)setTimeout(()=>prev.destroy().catch(()=>{}),500);document.body.classList.add('nodoc');document.body.classList.remove('side','imm','hideann','barhide');menu.classList.add('off');closePop();R.on=false;$('#rul').classList.remove('on');S.tb=null;S.ls=null;S.sel=null;D=null;LZ.length=0;lzOn=false;P.innerHTML='';$('#title').textContent='PDF Studio';$('#stabs [data-p=srch]').textContent='検索';$('#props').classList.add('off');stopRead();autoScroll(false);setHv('home');recent()};
 ['dragenter','dragover'].forEach(n=>addEventListener(n,e=>{e.preventDefault();document.body.classList.add('dragover')}));
 addEventListener('dragleave',e=>{e.preventDefault();if(!e.relatedTarget)document.body.classList.remove('dragover')});addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragover')});
 addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
@@ -308,7 +309,7 @@ function idle(){bc=Math.max(0,bc-1);if(!bc)$('#busy').classList.remove('on')}
 function sv(el){el.style.setProperty('--v',(el.value-el.min)/(el.max-el.min)*100+'%')}
 document.addEventListener('input',e=>{if(e.target.type==='range')sv(e.target)});
 const menu=$('#more');
-$('#bMore').onclick=e=>{e.stopPropagation();if(S.pdf)fillMore();menu.classList.toggle('off')};
+$('#bMore').onclick=e=>{e.stopPropagation();closePop();if(S.pdf)fillMore();menu.classList.toggle('off')};
 addEventListener('click',e=>{if(!e.target.closest('#bMore,.keep'))menu.classList.add('off')});
 
 /* ---------- dynamic theme (OKLCH tonal palette from a seed colour) ---------- */
@@ -383,7 +384,7 @@ $('#ochips').onclick=async e=>{const a=e.target.closest('button')&&e.target.clos
   else if(a==='r'){for(let n=I.length-2;n>=0;n--)if(I[n].sel&&!I[n+1].sel)[I[n+1],I[n]]=[I[n],I[n+1]]}
   else if(a==='blank'){const ref=sel[sel.length-1]||I[I.length-1],v=ov(ref);I.splice(I.indexOf(ref)+1,0,{d:-1,blank:true,i:0,rot:0,w:v.w,h:v.h,sel:false})}
   else if(a==='merge'){$('#file2').click();return}
-  else if(a==='ext'){if(!sel.length){toast('書き出すページを選んでください');return}busy('書き出し中…');try{const{out,ann,sizes}=await orgBuild(sel),n=await bake(out,ann,sizes),u=await out.save();idle();await deliver(u,S.name.replace(/\.pdf$/i,'')+'-抜粋.pdf')}catch(err){idle();console.error(err);toast('書き出せませんでした')}return}
+  else if(a==='ext'){if(!sel.length){toast('書き出すページを選んでください');return}busy('書き出し中…');try{const{out,ann,sizes}=await orgBuild(sel);await bake(out,ann,sizes);const u=await out.save();idle();await deliver(u,S.name.replace(/\.pdf$/i,'')+'-抜粋.pdf')}catch(err){idle();console.error(err);toast('書き出せませんでした')}return}
   orgPaint()};
 $('#file2').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;busy('読み込み中…');
   try{const buf=/^image\//.test(f.type)?await img2pdf(f):await f.arrayBuffer(),task=pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))});task.onPassword=(cb,r)=>{const pw=prompt(r===2?'パスワードが違います。もう一度入力してください':'このPDFのパスワードを入力');if(pw===null){task.destroy();return}cb(pw)};
@@ -412,7 +413,8 @@ const PLACE=['check','cross','dot','date','sign','ini','stamp','pic'];
 function setMode(m){setTool(m==='c'?'hlt':'select');if(m==='f')setTimeout(()=>popMenu($('#mkAdd'),FILLMENU()),50)}
 
 
-function applyView(){P.classList.toggle('two',CFG.view==='d')}
+function applyView(){P.classList.toggle('two',CFG.view==='d');$('#vC').classList.toggle('on',CFG.view!=='d');$('#vD').classList.toggle('on',CFG.view==='d')}
+applyView();
 
 /* text layer (selection / copy / text markup) */
 async function textLayer(pg,e){try{const tc=await pg.getTextContent(),tmp=document.createElement('div');
@@ -560,11 +562,13 @@ $('#tClose').onclick=()=>{$('#tools').classList.remove('open');navSel(hv)};
 /* ================= Acrobat-style app shell ================= */
 /* popover menu */
 function closePop(){document.querySelectorAll('.pop').forEach(x=>x.remove());if(S.sel){const i=S.sel.i;S.sel=null;ink(i)}}
-function popMenu(a,items,side){closePop();const p=document.createElement('div');p.className='pop';
+function popMenu(a,items,side){closePop();menu.classList.add('off');const p=document.createElement('div');p.className='pop';
   items.forEach(it=>{if(it==='-'){p.append(document.createElement('hr'));return}const b=document.createElement('button');b.innerHTML=`<i data-i="${it[0]}"></i><span></span>`;b.querySelector('span').textContent=it[1];b.onclick=e=>{e.stopPropagation();closePop();it[2]()};p.append(b)});
-  icons(p);document.body.append(p);const r=a.getBoundingClientRect();
-  if(side==='right'){p.style.left=Math.min(r.right+10,innerWidth-p.offsetWidth-12)+'px';p.style.top=Math.max(12,Math.min(r.top,innerHeight-p.offsetHeight-12))+'px'}
-  else{p.style.top=(r.bottom+8+p.offsetHeight>innerHeight-12?Math.max(12,r.top-8-p.offsetHeight):r.bottom+8)+'px';p.style.left=Math.max(12,Math.min(r.left,innerWidth-p.offsetWidth-12))+'px'}
+  icons(p);document.body.append(p);const r=a.getBoundingClientRect(),sa=SAI(),pw=p.offsetWidth,ph=p.offsetHeight;
+  const minT=12+sa.t,maxT=Math.max(minT,innerHeight-ph-12-sa.b),minL=12+sa.l,maxL=Math.max(minL,innerWidth-pw-12-sa.r);
+  if(side==='right'){p.style.left=Math.max(minL,Math.min(r.right+10,maxL))+'px';p.style.top=Math.max(minT,Math.min(r.top,maxT))+'px'}
+  else if(side==='left'){p.style.left=Math.max(minL,Math.min(r.left-pw-10,maxL))+'px';p.style.top=Math.max(minT,Math.min(r.top,maxT))+'px'}
+  else{const below=r.bottom+8+ph<=innerHeight-12-sa.b;p.style.top=Math.max(minT,Math.min(below?r.bottom+8:r.top-8-ph,maxT))+'px';p.style.left=Math.max(minL,Math.min(r.left,maxL))+'px'}
   requestAnimationFrame(()=>p.classList.add('on'))}
 addEventListener('click',e=>{if(!e.target.closest('.pop'))closePop()},true);
 const FILLMENU=()=>[['signature','署名',()=>setTool('sign')],['draw','イニシャル',()=>setTool('ini')],['check','チェックマーク',()=>setTool('check')],['close','バツ印',()=>setTool('cross')],['circle','丸',()=>setTool('dot')],['calendar_today','今日の日付',()=>setTool('date')],['approval','スタンプ',()=>setTool('stamp')],['add_photo_alternate','画像を追加',()=>setTool('pic')]];
@@ -835,7 +839,7 @@ const TIPS={
  brush:'<path d="M20 2 C26 14 28 24 26 34 H14 C12 24 14 14 20 2Z" style="fill:var(--c-brush)"/><rect x="12" y="32" width="16" height="92" rx="4" fill="#f4f4f5" stroke="#d8d8dc"/><rect x="12" y="56" width="16" height="10" style="fill:var(--c-brush)"/>',
  hl:'<path d="M10 30 L16 8 H30 L32 30Z" style="fill:var(--c-hl)"/><rect x="9" y="28" width="22" height="96" rx="4" fill="#f4f4f5" stroke="#d8d8dc"/><rect x="9" y="58" width="22" height="24" style="fill:var(--c-hl)"/><text id="mkHlV" x="20" y="104" text-anchor="middle" font-size="10" font-weight="700" fill="#666">18</text>',
  er:'<rect x="10" y="6" width="20" height="30" rx="6" fill="#e8a09a"/><rect x="10" y="32" width="20" height="92" rx="4" fill="#f4f4f5" stroke="#d8d8dc"/>',
- pencil:'<defs><pattern id="hp" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="#b9b9be"/></pattern></defs><path d="M20 4 L31 36 H9 Z" fill="url(#hp)"/><path d="M20 4 L24.5 17 H15.5Z" style="fill:var(--c-pencil)"/><rect x="9" y="34" width="22" height="90" rx="3" fill="#f4f4f5" stroke="#d8d8dc"/><rect x="9" y="58" width="22" height="6" style="fill:var(--c-pencil)"/>',
+ pencil:'<path d="M20 4 L31 36 H9 Z" fill="#e5cda2"/><path d="M20 4 L31 36 H20 Z" fill="#d9bc8c" opacity=".55"/><path d="M20 4 L24.5 17 H15.5Z" style="fill:var(--c-pencil)"/><rect x="9" y="34" width="22" height="90" rx="3" fill="#f4f4f5" stroke="#d8d8dc"/><rect x="9" y="58" width="22" height="6" style="fill:var(--c-pencil)"/>',
  ruler:'<rect x="6" y="4" width="28" height="118" rx="3" fill="#f4f4f5" stroke="#cfcfd4"/>'+Array.from({length:11},(_,i)=>`<line x1="6" x2="${i%2?14:21}" y1="${14+i*10}" y2="${14+i*10}" stroke="#8a8a90"/>`).join('')};
 const QC=['#000000','#3b82f6','#7ad672','#f6d155','#e94550'];
 const CPT_ICON={select:'arrow_selector_tool',hlt:'format_ink_highlighter',ult:'format_underlined',stt:'format_strikethrough',note:'sticky_note_2',text:'text_fields',shape:'shapes',lasso:'lasso_select',laser:'ads_click',snip:'screenshot_region'};
@@ -871,7 +875,7 @@ function lassoUp(e){const d=D;D=null;const i=d.i;
   const set=A(i).s.filter(s=>{const pts=s.t==='m'?s.r.map(r=>[r[0]+r[2]/2,r[1]+r[3]/2]):spts(s);return pts&&pts.length&&pts.filter(p=>pip(p,d.path)).length/pts.length>=.5});
   ink(i);if(!set.length){toast('囲んだ範囲に書き込みがありません');return}
   S.ls={i,set,b:ubox(set)};drawBox(i,S.ls.b);
-  const anchor={getBoundingClientRect:()=>({left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY,width:0,height:0})},done=()=>{commit();ink(i);if(S.ls)drawBox(i,S.ls.b)};
+  const done=()=>{commit();ink(i);if(S.ls)drawBox(i,S.ls.b)};
   const cr=S.els[i].querySelector('.ink').getBoundingClientRect(),kk=cr.width/S.sizes[i].w,bb=S.ls.b,rc={top:cr.top+bb[1]*kk,bottom:cr.top+bb[3]*kk,cx:cr.left+(bb[0]+bb[2])/2*kk};
   setTimeout(()=>popBar(rc,[['delete','削除',()=>{A(i).s=A(i).s.filter(q=>!set.includes(q));S.ls=null;done()}],
     ['content_copy','複製',()=>{const cp=set.map(s=>{const n=JSON.parse(JSON.stringify(s));shiftStroke(n,12,12);return n});A(i).s.push(...cp);S.ls={i,set:cp,b:ubox(cp)};done()}],
@@ -958,52 +962,60 @@ function polyOf(k,x0,y0,x1,y1){const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=Math.abs(x1-x0
   const p=[];for(let i=0;i<10;i++){const an=-Math.PI/2+i*Math.PI/5,r=i%2?.4:1;p.push([cx+rx*r*Math.cos(an),cy+ry*r*Math.sin(an)])}return p}
 
 
-/* ================= v17: toolbar rebuilt — one layout source, CSS transitions for every change ================= */
+/* ================= v19: iPadOS-native markup toolbar — smooth live morphing & spring dock ================= */
 let MK_DRAG=false;
-function mkTB(){return{H:118,W:920,VW:104}}
-function mkDims(p){if(p==='c')return{w:72,h:72};const T=mkTB(),sa=SAI();if(p==='l'||p==='r')return{w:T.VW,h:Math.max(300,Math.min(660,innerHeight-200-sa.t-sa.b))};return{w:Math.min(T.W,innerWidth-24-sa.l-sa.r),h:T.H}}
+const CORNERS=['tl','tr','bl','br'];
 const SAI=()=>{const c=getComputedStyle(document.documentElement);return{t:parseFloat(c.getPropertyValue('--sat'))||0,b:parseFloat(c.getPropertyValue('--sab'))||0,l:parseFloat(c.getPropertyValue('--sal'))||0,r:parseFloat(c.getPropertyValue('--sar'))||0}};
-function mkTopY(){return (document.body.classList.contains('barhide')?16:88)+SAI().t}
-function mkBase(p,corner,d){const W=innerWidth,H=innerHeight;
-  const sa=SAI();
-  if(p==='b')return{x:(W-d.w)/2,y:H-d.h-18-sa.b};
-  if(p==='t')return{x:(W-d.w)/2,y:mkTopY()};
-  if(p==='l')return{x:12+sa.l,y:(H-d.h)/2};
-  if(p==='r')return{x:W-d.w-12-sa.r,y:(H-d.h)/2};
-  if(p==='c'){const c=corner||'bl';return{x:c[1]==='l'?14:W-d.w-14,y:c[0]==='t'?mkTopY():H-d.h-18-sa.b}}
-  return{x:CFG.mkX*W,y:CFG.mkY*H}}
+function mkTB(){return{H:98,W:720,VW:90,VH:584}}
+function mkDims(p){if(p==='c')return{w:64,h:64};const T=mkTB(),sa=SAI();if(p==='l'||p==='r')return{w:T.VW,h:Math.max(360,Math.min(T.VH,innerHeight-104-sa.t-sa.b))};return{w:Math.max(300,Math.min(T.W,innerWidth-24-sa.l-sa.r)),h:T.H}}
+function mkTopY(){return (document.body.classList.contains('barhide')?14:84)+SAI().t}
+function mkBase(p,corner,d){const W=innerWidth,H=innerHeight,sa=SAI(),ty=mkTopY();
+  if(p==='b')return{x:(W-d.w)/2,y:H-d.h-16-sa.b};
+  if(p==='t')return{x:(W-d.w)/2,y:ty};
+  if(p==='l')return{x:12+sa.l,y:Math.max(ty,Math.min(H-d.h-14-sa.b,(H-d.h)/2))};
+  if(p==='r')return{x:W-d.w-12-sa.r,y:Math.max(ty,Math.min(H-d.h-14-sa.b,(H-d.h)/2))};
+  if(p==='c'){const c=corner||'bl';return{x:c[1]==='l'?14+sa.l:W-d.w-14-sa.r,y:c[0]==='t'?ty:H-d.h-16-sa.b}}
+  return{x:Math.max(12+sa.l,Math.min(W-d.w-12-sa.r,CFG.mkX*W)),y:Math.max(ty,Math.min(H-d.h-14-sa.b,CFG.mkY*H))}}
+function mkClass(p,corner,d,drag){const cls=[p];if(p==='c')cls.push(corner||'bl');if((p==='b'||p==='t'||p==='f')&&d.w<680)cls.push('narrow');if(drag)cls.push('drag');return cls.join(' ')}
 function mkApply(p,corner,fx,fy){
   if(p==='c'){if(CFG.mkPos&&CFG.mkPos!=='c')CFG.mkPrev=CFG.mkPos;CFG.mkCorner=corner||CFG.mkCorner||'bl'}
   if(p==='f'&&fx!=null){CFG.mkX=fx;CFG.mkY=fy}
   CFG.mkPos=p;
   const d=mkDims(p),b=mkBase(p,CFG.mkCorner,d);
-  if(p==='f'){b.x=Math.max(8,Math.min(innerWidth-d.w-8,b.x));b.y=Math.max(8,Math.min(innerHeight-d.h-8,b.y));CFG.mkX=b.x/innerWidth;CFG.mkY=b.y/innerHeight}
-  mk.className=p==='c'?`c ${CFG.mkCorner}`:p;
+  if(p==='f'){CFG.mkX=b.x/innerWidth;CFG.mkY=b.y/innerHeight}
+  mk.className=mkClass(p,CFG.mkCorner,d,false);
   mk.style.transform='';mk.style.left=b.x+'px';mk.style.top=b.y+'px';mk.style.width=d.w+'px';mk.style.height=d.h+'px';
   MODES.forEach(q=>document.body.classList.toggle('mk-'+q,q===p));
+  CORNERS.forEach(q=>document.body.classList.toggle('mk-'+q,p==='c'&&CFG.mkCorner===q));
   saveCfg();mkSync()}
 function mkPlace(p,a,b){if(p==='c')return mkApply('c',a||CFG.mkCorner||'bl');if(p==='f')return mkApply('f',null,a!=null?a:CFG.mkX,b!=null?b:CFG.mkY);return mkApply(p)}
 function mkExpand(){const prev=CFG.mkPrev&&CFG.mkPrev!=='c'?CFG.mkPrev:'b';if(prev==='f')mkApply('f',null,CFG.mkX,CFG.mkY);else mkApply(prev)}
 function mkMinimize(on){if(!on){mkExpand();return}const r=mk.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;mkApply('c',(cy>innerHeight/2?'b':'t')+(cx>innerWidth/2?'r':'l'))}
-function mkZone(x,y,cur){const W=innerWidth,H=innerHeight,k=cur&&cur!=='f'?1.35:1,m=90*k,c=150*k,l=x<c,r=x>W-c,t=y<c,b=y>H-c;
+function mkZone(x,y,cur){const W=innerWidth,H=innerHeight,sa=SAI(),
+  c=Math.min(110,Math.min(W,H)*.16)*(cur==='c'?1.25:1),
+  m=Math.min(96,Math.min(W,H)*.15)*(cur&&cur!=='f'&&cur!=='c'?1.22:1),
+  l=x<c+sa.l,r=x>W-c-sa.r,t=y<c+sa.t+36,b=y>H-c-sa.b;
   if((l||r)&&(t||b))return{m:'c',corner:(b?'b':'t')+(l?'l':'r')};
-  if(x<m)return{m:'l'};if(x>W-m)return{m:'r'};if(y<m)return{m:'t'};if(y>H-m)return{m:'b'};return{m:'f'}}
+  if(x<m+sa.l)return{m:'l'};if(x>W-m-sa.r)return{m:'r'};if(y<m+sa.t+44)return{m:'t'};if(y>H-m-sa.b)return{m:'b'};return{m:'f'}}
+function mkSnapZone(x,y){const W=innerWidth,H=innerHeight;if(x<W*.24)return'l';if(x>W*.76)return'r';return y<H*.45?'t':'b'}
 function mkSync(){if(!mk||!mk.querySelector||!mk.querySelector('#mkTips'))return;
   const t=S.tool,y=S.ps.y,on={pen:t==='pen'&&y==='f',fine:t==='pen'&&y==='b',marker:t==='pen'&&y==='m',brush:t==='pen'&&y==='r',pencil:t==='pen'&&y==='p',hl:t==='hl',er:t==='er',ruler:R.on};
   $$('#mkTips .tk').forEach(b=>b.classList.toggle('on',!!on[b.dataset.k]));
   $('#mkSel').classList.toggle('on',t==='select');$('#mkLasso').classList.toggle('on',t==='lasso');
   const kd=S.tb?'tx':({pen:'pen',shape:'shape',hl:'hl',hlt:'hlt',ult:'ult',stt:'stt',text:'tx'})[t]||'pen',cur=colorOf(kd),pc=n=>y===n?S.col.pen:S.py[n].c;
   const st=mk.style;st.setProperty('--cur',cur);st.setProperty('--c-pen',pc('f'));st.setProperty('--c-fine',pc('b'));st.setProperty('--c-marker',pc('m'));st.setProperty('--c-brush',pc('r'));st.setProperty('--c-pencil',pc('p'));st.setProperty('--c-hl',S.col.hl);
+  const cc=$('#mkCc');if(cc&&/^#[0-9a-f]{6}$/i.test(cur))cc.value=cur;
   const v=$('#mkHlV');if(v)v.textContent=Math.round(S.w.hl);
-  const cp=$('#mkCpt'),nh=cptHTML();if(cp.dataset.h!==nh){cp.dataset.h=nh;cp.innerHTML=nh;if(cp.animate&&document.body.dataset.motion!=='o')cp.animate([{scale:.25,rotate:'-45deg',opacity:0},{scale:1.1,rotate:'4deg',opacity:1,offset:.7},{scale:1,rotate:'0deg',opacity:1}],{duration:560,easing:'ease-out'})}
+  const cp=$('#mkCpt'),nh=cptHTML();if(cp.dataset.h!==nh){cp.dataset.h=nh;cp.innerHTML=nh;if(cp.animate&&document.body.dataset.motion!=='o')cp.animate([{scale:.35,rotate:'-35deg',opacity:0},{scale:1.08,rotate:'3deg',opacity:1,offset:.72},{scale:1,rotate:'0deg',opacity:1}],{duration:440,easing:'ease-out'})}
   $$('#mkCols .sc[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c.toLowerCase()===cur.toLowerCase()))}
 function mkRebuild(){const fresh=mk.cloneNode(false);mk.replaceWith(fresh);mk=fresh;
   const TIPK=['pen','fine','marker','brush','hl','er','pencil','ruler'];
-  mk.innerHTML=`<div class="mkh" id="mkh"></div>
+  const TIPL={pen:'ペン',fine:'ボールペン',marker:'マーカー',brush:'筆',hl:'蛍光ペン',er:'消しゴム',pencil:'鉛筆',ruler:'定規'};
+  mk.innerHTML=`<div class="mkh" id="mkh" aria-label="ツールバーを移動"></div>
 <button class="mkx" id="mkX" aria-label="ツールバーを小さくする"><i data-i="close_fullscreen"></i></button>
 <div class="mkbody" id="mkBody">
   <div class="mkg"><button class="mkb" id="mkSel" aria-label="選択"><i data-i="cur"></i></button><button class="mkb" id="mkUndo" aria-label="元に戻す"><i data-i="undo"></i></button><button class="mkb" id="mkRedo" aria-label="やり直す"><i data-i="redo"></i></button></div>
-  <div class="mkt" id="mkTips">${TIPK.map(k=>`<button class="tk" data-k="${k}" aria-label="${k}"><svg viewBox="0 0 40 120" preserveAspectRatio="xMidYMid meet">${TIPS[k]}</svg></button>`).join('')}</div>
+  <div class="mkt" id="mkTips">${TIPK.map(k=>`<button class="tk" data-k="${k}" aria-label="${TIPL[k]}"><svg viewBox="0 0 40 120" preserveAspectRatio="xMidYMid meet">${TIPS[k]}</svg></button>`).join('')}</div>
   <div class="mkc" id="mkCols">${QC.map(c=>`<button class="sc" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="sc wheel" aria-label="色を選ぶ"><input type="color" id="mkCc" value="#000000"></label></div>
   <div class="mkg"><button class="mkb" id="mkLasso" aria-label="投げ縄で選択"><i data-i="lasso_select"></i></button><button class="mkb" id="mkAdd" aria-label="追加"><i data-i="plus"></i></button><button class="mkb" id="mkMore" aria-label="その他"><i data-i="more_horiz"></i></button></div>
 </div>
@@ -1024,35 +1036,48 @@ function mkWire(){
   $('#mkLasso').onclick=()=>setTool('lasso');
   $('#mkUndo').onclick=()=>undo(-1);
   $('#mkRedo').onclick=()=>undo(1);
-  $('#mkAdd').onclick=e=>{e.stopPropagation();popMenu(e.currentTarget,ADDMENU())};
-  $('#mkMore').onclick=e=>{e.stopPropagation();popMenu(e.currentTarget,mkMoreItems())};
+  const mkSide=()=>CFG.mkPos==='l'?'right':CFG.mkPos==='r'?'left':undefined;
+  $('#mkAdd').onclick=e=>{e.stopPropagation();popMenu(e.currentTarget,ADDMENU(),mkSide())};
+  $('#mkMore').onclick=e=>{e.stopPropagation();popMenu(e.currentTarget,mkMoreItems(),mkSide())};
   $('#mkX').onclick=e=>{e.stopPropagation();mkMinimize(true)};
-  mkDrag()}
+  btns();mkDrag()}
 function mkDrag(){
   let s=null,raf=0,last=0;
-  /* one frame: decide the shape (debounced), then glide the body toward the pointer, clamped to the target size */
+  /* live-morphing drag loop: glides under the finger at 60/120fps and morphs dynamically between horizontal, vertical, and corner badge */
   const frame=now=>{if(!s)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
-    const z=mkZone(s.px,s.py,s.zone),k=z.m+(z.corner||'');
-    if(k!==s.candK){s.candK=k;s.candT=now}
-    const cur=s.zone+(s.zone==='c'?s.corner:'');
-    if(s.moved&&k!==cur&&now-s.candT>=110){
-      const r0=mk.getBoundingClientRect(),fx=r0.width?s.gx/r0.width:.5,fy=r0.height?s.gy/r0.height:.5;
-      s.zone=z.m;s.corner=z.corner||s.corner;const d=mkDims(s.zone);
-      mk.className=[s.zone,s.zone==='c'?s.corner:'','drag'].filter(Boolean).join(' ');
-      mk.style.width=d.w+'px';mk.style.height=d.h+'px';s.tw=d.w;s.th=d.h;s.gx=fx*d.w;s.gy=fy*d.h}
-    if(!s.tw){const r=mk.getBoundingClientRect();s.tw=r.width;s.th=r.height}
-    const w=Math.max(s.tw,mk.offsetWidth),h=Math.max(s.th,mk.offsetHeight),tx=Math.max(6,Math.min(innerWidth-w-6,s.px-s.gx)),ty=Math.max(6,Math.min(innerHeight-h-6,s.py-s.gy)),f=1-Math.exp(-dt*16);
-    s.x+=(tx-s.x)*f;s.y+=(ty-s.y)*f;mk.style.transform=`translate3d(${s.x-s.bx}px,${s.y-s.by}px,0)`;
+    if(s.moved){
+      const z=mkZone(s.px,s.py,s.zone),k=z.m+(z.corner||'');
+      if(k!==s.candK){s.candK=k;s.candT=now}
+      const cur=s.zone+(s.zone==='c'?s.corner:'');
+      if(k!==cur&&now-s.candT>=85){
+        const r0=mk.getBoundingClientRect(),wasC=s.zone==='c',isC=z.m==='c';
+        const fx=wasC||isC?.5:Math.max(.15,Math.min(.85,r0.width?s.gx/r0.width:.5));
+        const fy=wasC||isC?.5:Math.max(.15,Math.min(.85,r0.height?s.gy/r0.height:.5));
+        s.zone=z.m;s.corner=z.corner||s.corner;
+        const d=mkDims(s.zone);
+        mk.className=mkClass(s.zone,s.corner,d,true);
+        mk.style.width=d.w+'px';mk.style.height=d.h+'px';
+        s.tw=d.w;s.th=d.h;s.gxT=fx*d.w;s.gyT=fy*d.h}
+      const fg=1-Math.exp(-dt*14),fp=1-Math.exp(-dt*20);
+      s.gx+=(s.gxT-s.gx)*fg;s.gy+=(s.gyT-s.gy)*fg;
+      const sa=SAI(),tx=Math.max(6+sa.l,Math.min(innerWidth-s.tw-6-sa.r,s.px-s.gx)),ty=Math.max(6+sa.t,Math.min(innerHeight-s.th-6-sa.b,s.py-s.gy));
+      s.x+=(tx-s.x)*fp;s.y+=(ty-s.y)*fp;
+      mk.style.transform=`translate3d(${(s.x-s.bx).toFixed(2)}px,${(s.y-s.by).toFixed(2)}px,0)`}
     raf=requestAnimationFrame(frame)};
   mk.addEventListener('pointerdown',e=>{
     if(e.button||s)return;
     const onH=!!e.target.closest('#mkh'),onC=!!e.target.closest('#mkCpt'),onB=!e.target.closest('button,input,label,.tk,.sc,.pop');
     if(!(onH||onC||(onB&&CFG.mkPos!=='c')))return;
-    e.preventDefault();cap(mk,e.pointerId)
-    const r=mk.getBoundingClientRect(),bx=parseFloat(mk.style.left)||r.left,by=parseFloat(mk.style.top)||r.top;
-    s={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,moved:false,onH,onC,zone:CFG.mkPos,corner:CFG.mkCorner,
-       gx:e.clientX-r.left,gy:e.clientY-r.top,x:bx,y:by,bx,by,candK:null,candT:0,tw:null,th:null};
-    MK_DRAG=true;mk.classList.add('drag');last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)});
+    e.preventDefault();cap(mk,e.pointerId);
+    /* capture exact visual rect even mid-transition so grabbing never jumps */
+    const r=mk.getBoundingClientRect();
+    mk.classList.add('drag');
+    mk.style.transform='';mk.style.left=r.left+'px';mk.style.top=r.top+'px';mk.style.width=r.width+'px';mk.style.height=r.height+'px';
+    void mk.offsetWidth;
+    const gx=e.clientX-r.left,gy=e.clientY-r.top;
+    s={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,moved:false,onH,onC,startPos:CFG.mkPos,zone:CFG.mkPos,corner:CFG.mkCorner||'bl',
+       gx,gy,gxT:gx,gyT:gy,x:r.left,y:r.top,bx:r.left,by:r.top,candK:null,candT:0,tw:r.width,th:r.height};
+    MK_DRAG=true;last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)});
   mk.addEventListener('pointermove',e=>{
     if(!s||e.pointerId!==s.id)return;
     if(!s.moved&&Math.hypot(e.clientX-s.sx,e.clientY-s.sy)<6)return;
@@ -1061,16 +1086,21 @@ function mkDrag(){
     if(!s||e.pointerId!==s.id)return;
     cancelAnimationFrame(raf);const d=s;s=null;
     if(!d.moved){mk.classList.remove('drag');mk.style.transform='';MK_DRAG=false;
-      if(d.onC)mkExpand();else if(d.onH)mkMinimize(true);return}
-    /* freeze at the visual spot without animating, then glide to the target */
-    mk.style.transform='';mk.style.left=d.x+'px';mk.style.top=d.y+'px';void mk.offsetWidth;
+      if(d.onC)mkExpand();else if(d.onH)mkMinimize(true);else mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);return}
+    /* freeze at exact current visual rect, then spring-glide smoothly into the docked target */
+    const vr=mk.getBoundingClientRect();
+    mk.style.transform='';mk.style.left=vr.left+'px';mk.style.top=vr.top+'px';mk.style.width=vr.width+'px';mk.style.height=vr.height+'px';
+    mk.classList.remove('drag');void mk.offsetWidth;
     MK_DRAG=false;
-    /* the shape is decided by where the finger lifts */
-    const z=mkZone(d.px,d.py,d.zone),zone=z.m,corner=z.corner||d.corner;
-    if(zone==='f'){const w=d.tw||mk.offsetWidth,h=d.th||mk.offsetHeight;mkApply('f',null,Math.max(8,Math.min(innerWidth-w-8,d.x))/innerWidth,Math.max(8,Math.min(innerHeight-h-8,d.y))/innerHeight)}
-    else mkApply(zone,corner)};
+    const z=mkZone(d.px,d.py,d.zone);
+    if(z.m==='c')mkApply('c',z.corner||d.corner);
+    else if(z.m==='f'){
+      if(d.startPos==='f')mkApply('f',null,vr.left/innerWidth,vr.top/innerHeight);
+      else mkApply(mkSnapZone(d.px,d.py))}
+    else mkApply(z.m)};
   mk.addEventListener('pointerup',up);mk.addEventListener('pointercancel',up)}
-let mkRz;const mkRe=()=>{cancelAnimationFrame(mkRz);mkRz=requestAnimationFrame(()=>{if(!MK_DRAG&&mk&&CFG.mkPos)mkApply(CFG.mkPos,CFG.mkCorner,CFG.mkX,CFG.mkY)})};
+let mkRz;const mkRe=()=>{cancelAnimationFrame(mkRz);mkRz=requestAnimationFrame(()=>{if(!MK_DRAG&&mk&&CFG.mkPos&&!document.body.classList.contains('nodoc'))mkApply(CFG.mkPos,CFG.mkCorner,CFG.mkX,CFG.mkY)})};
 addEventListener('resize',mkRe);addEventListener('orientationchange',mkRe);
-new MutationObserver(()=>{if(CFG.mkPos==='t'||(CFG.mkPos==='c'&&(CFG.mkCorner||'')[0]==='t'))mkRe()}).observe(document.body,{attributes:true,attributeFilter:['class']});
+let lastBH=document.body.classList.contains('barhide');
+new MutationObserver(()=>{const bh=document.body.classList.contains('barhide');if(bh!==lastBH){lastBH=bh;if(!document.body.classList.contains('nodoc')&&(CFG.mkPos==='t'||(CFG.mkPos==='c'&&(CFG.mkCorner||'')[0]==='t')||CFG.mkPos==='l'||CFG.mkPos==='r'))mkRe()}}).observe(document.body,{attributes:true,attributeFilter:['class']});
 mkRebuild();mkWire();mkApply(CFG.mkPos||'b',CFG.mkCorner,CFG.mkX,CFG.mkY);
