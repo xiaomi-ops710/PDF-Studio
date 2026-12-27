@@ -27,21 +27,25 @@
 
 <header id="bar">
   <div class="dg">
-    <button class="ib" id="bHome" aria-label="ホーム"><i data-i="home"></i></button>
-    <span class="vsep"></span>
-    <button class="tabb" id="bTabEdit"><i data-i="edit_document"></i><span>編集</span></button>
-    <button class="tabb" id="bTabExp"><i data-i="ios_share"></i><span>書き出し</span></button>
-    <button class="tabb" id="bTabFill"><i data-i="draw"></i><span>入力と署名</span></button>
-    <button class="tabb" id="bTabTools"><i data-i="apps"></i><span>ツール</span></button>
+    <div class="pill pill-home">
+      <button class="ib" id="bHome" aria-label="ホーム"><i data-i="home"></i></button>
+    </div>
+    <div class="pill pill-tabs">
+      <button class="tabb" id="bTabEdit" aria-label="編集"><i data-i="edit_document"></i><span>編集</span></button>
+      <button class="tabb" id="bTabExp" aria-label="書き出し"><i data-i="ios_share"></i><span>書き出し</span></button>
+      <button class="tabb" id="bTabFill" aria-label="入力と署名"><i data-i="draw"></i><span>入力と署名</span></button>
+      <button class="tabb" id="bTabTools" aria-label="ツール"><i data-i="apps"></i><span>ツール</span></button>
+    </div>
     <span class="grow"></span>
-    <button class="ib" id="bLiquid" aria-label="Liquid Mode"><i data-i="water_drop"></i></button>
-    <button class="ib" id="bUndo" aria-label="元に戻す"><i data-i="undo"></i></button>
-    <button class="ib" id="bRedo" aria-label="やり直す"><i data-i="redo"></i></button>
-    <span class="vsep"></span>
-    <button class="ib" id="bSpeak" aria-label="読み上げ"><i data-i="volume_up"></i></button>
-    <button class="ib" id="bSearch" aria-label="検索"><i data-i="search"></i></button>
-    <button class="ib" id="bShare" aria-label="共有"><i data-i="ios_share"></i></button>
-    <button class="ib" id="bMore" aria-label="その他"><i data-i="more_horiz"></i></button>
+    <div class="pill pill-hist">
+      <button class="ib" id="bUndo" aria-label="元に戻す"><i data-i="undo"></i></button>
+      <button class="ib" id="bRedo" aria-label="やり直す"><i data-i="redo"></i></button>
+    </div>
+    <div class="pill pill-act">
+      <button class="ib" id="bSearch" aria-label="検索"><i data-i="search"></i></button>
+      <button class="ib" id="bShare" aria-label="共有"><i data-i="ios_share"></i></button>
+      <button class="ib" id="bMore" aria-label="その他"><i data-i="more_horiz"></i></button>
+    </div>
   </div>
   <div class="hg">
     <div class="brand"><img class="blogo" src="icons/icon-192.png" alt="" width="36" height="36"><span>PDF Studio</span></div>
@@ -189,18 +193,23 @@
   <button data-f="cam"><i data-i="cam"></i>写真を撮ってPDFに</button>
 </div>
 
-<nav id="rtool">
-  <button class="ib" id="bCmt" aria-label="コメント"><i data-i="comment"></i></button>
-  <button class="ib" id="bBm" aria-label="しおりを追加"><i data-i="bookmark"></i></button>
-  <button class="ib" id="bSide" aria-label="ページ一覧"><i data-i="grid"></i></button>
-</nav>
-<div id="nav">
-  <button class="ib" id="jb" aria-label="ジャンプ履歴を戻る" disabled><i data-i="arrow_back"></i></button>
-  <button class="ib" id="jf" aria-label="ジャンプ履歴を進む" disabled><i data-i="arrow_forward"></i></button>
-  <button class="ib" id="pPrev" aria-label="前のページ"><i data-i="up2"></i></button>
-  <button class="ib" id="pNext" aria-label="次のページ"><i data-i="dn2"></i></button>
-  <input id="pNum" type="number" inputmode="numeric" min="1" value="1"><span id="pTot">1</span>
-</div>
+<aside id="rrail" aria-label="右サイドバー">
+  <nav id="rtool">
+    <button class="ib" id="bCmt" aria-label="コメント"><i data-i="comment"></i></button>
+    <button class="ib" id="bBm" aria-label="しおりを追加"><i data-i="bookmark"></i></button>
+    <button class="ib" id="bSide" aria-label="ページ一覧"><i data-i="grid"></i></button>
+    <span class="rsep"></span>
+    <button class="ib" id="bLiquid" aria-label="Liquid Mode"><i data-i="water_drop"></i></button>
+    <button class="ib" id="bSpeak" aria-label="読み上げ"><i data-i="volume_up"></i></button>
+  </nav>
+  <div id="nav">
+    <button class="ib" id="jb" aria-label="ジャンプ履歴を戻る" disabled><i data-i="arrow_back"></i></button>
+    <button class="ib" id="jf" aria-label="ジャンプ履歴を進む" disabled><i data-i="arrow_forward"></i></button>
+    <button class="ib" id="pPrev" aria-label="前のページ"><i data-i="up2"></i></button>
+    <button class="ib" id="pNext" aria-label="次のページ"><i data-i="dn2"></i></button>
+    <input id="pNum" type="number" inputmode="numeric" min="1" value="1"><span id="pTot">1</span>
+  </div>
+</aside>
 
 <div id="props" class="off"></div>
 <input type="checkbox" id="finger" hidden>
@@ -292,8 +301,24 @@
 <input type="file" id="fileB" accept="application/json,.json" hidden>
 <input type="file" id="file2" accept="application/pdf,.pdf,image/*" hidden>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="app.js"></script>
+<script type="module">
+const CDNS=['https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/','https://unpkg.com/pdfjs-dist@6.5.438/'];
+const modern=typeof Map.prototype.getOrInsertComputed==='function'&&typeof Promise.withResolvers==='function';
+const dir=modern?'build/':'legacy/build/';
+let loaded=false;
+for(const base of CDNS){
+  try{
+    const mod=await import(base+dir+'pdf.min.mjs');
+    mod.GlobalWorkerOptions.workerSrc=base+dir+'pdf.worker.min.mjs';
+    window.PDFJS_BASE=base;
+    window.pdfjsLib=mod;
+    loaded=true;
+    break;
+  }catch(e){console.warn('PDF.js CDN fallback:',base,e)}
+}
+if(!loaded){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--on);z-index:99;padding:24px;text-align:center">PDF.js 6.5.438 の読み込みに失敗しました。ネットワーク接続を確認して再読み込みしてください。</div>')}
+else{const s=document.createElement('script');s.src='app.js';document.body.append(s)}
+</script>
 </body>
 </html>
